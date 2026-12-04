@@ -1,0 +1,301 @@
+{
+  "edges": [
+    {
+      "source": "ambient",
+      "target": "motor_temp",
+      "adjacency_stability": 1.0,
+      "direction_stability": 1.0,
+      "used_by_engine": true,
+      "edge_source": "data"
+    },
+    {
+      "source": "coolant_flow",
+      "target": "motor_temp",
+      "adjacency_stability": 1.0,
+      "direction_stability": 1.0,
+      "used_by_engine": true,
+      "edge_source": "data"
+    },
+    {
+      "source": "load",
+      "target": "motor_temp",
+      "adjacency_stability": 1.0,
+      "direction_stability": 1.0,
+      "used_by_engine": true,
+      "edge_source": "data"
+    },
+    {
+      "source": "load",
+      "target": "power",
+      "adjacency_stability": 1.0,
+      "direction_stability": 1.0,
+      "used_by_engine": true,
+      "edge_source": "data"
+    },
+    {
+      "source": "motor_temp",
+      "target": "exhaust_temp",
+      "adjacency_stability": 1.0,
+      "direction_stability": 1.0,
+      "used_by_engine": true,
+      "edge_source": "data"
+    },
+    {
+      "source": "motor_temp",
+      "target": "power",
+      "adjacency_stability": 1.0,
+      "direction_stability": 1.0,
+      "used_by_engine": true,
+      "edge_source": "data"
+    },
+    {
+      "source": "pump_speed",
+      "target": "coolant_flow",
+      "adjacency_stability": 1.0,
+      "direction_stability": 1.0,
+      "used_by_engine": true,
+      "edge_source": "data"
+    },
+    {
+      "source": "wear",
+      "target": "oil_pressure",
+      "adjacency_stability": 1.0,
+      "direction_stability": 1.0,
+      "used_by_engine": true,
+      "edge_source": "expert"
+    },
+    {
+      "source": "wear",
+      "target": "vibration",
+      "adjacency_stability": 1.0,
+      "direction_stability": 1.0,
+      "used_by_engine": true,
+      "edge_source": "expert"
+    },
+    {
+      "source": "vibration",
+      "target": "noise_db",
+      "adjacency_stability": 1.0,
+      "direction_stability": 0.85,
+      "used_by_engine": true,
+      "edge_source": "data"
+    },
+    {
+      "source": "pump_speed",
+      "target": "oil_pressure",
+      "adjacency_stability": 1.0,
+      "direction_stability": 0.55,
+      "used_by_engine": true,
+      "edge_source": "data"
+    },
+    {
+      "source": "load",
+      "target": "vibration",
+      "adjacency_stability": 1.0,
+      "direction_stability": 0.5,
+      "used_by_engine": true,
+      "edge_source": "data"
+    },
+    {
+      "source": "coolant_flow",
+      "target": "FAILURE",
+      "adjacency_stability": 0.95,
+      "direction_stability": 0.95,
+      "used_by_engine": false,
+      "edge_source": "data"
+    },
+    {
+      "source": "vibration",
+      "target": "FAILURE",
+      "adjacency_stability": 0.85,
+      "direction_stability": 0.35,
+      "used_by_engine": false,
+      "edge_source": "data"
+    },
+    {
+      "source": "wear",
+      "target": "FAILURE",
+      "adjacency_stability": 0.6,
+      "direction_stability": 0.0,
+      "used_by_engine": false,
+      "edge_source": "data"
+    },
+    {
+      "source": "oil_pressure",
+      "target": "vibration",
+      "adjacency_stability": 0.5,
+      "direction_stability": 0.0,
+      "used_by_engine": false,
+      "edge_source": "data"
+    },
+    {
+      "source": "load",
+      "target": "FAILURE",
+      "adjacency_stability": 0.25,
+      "direction_stability": 0.25,
+      "used_by_engine": false,
+      "edge_source": "data"
+    },
+    {
+      "source": "voltage",
+      "target": "wear",
+      "adjacency_stability": 0.15,
+      "direction_stability": 0.1,
+      "used_by_engine": false,
+      "edge_source": "data"
+    },
+    {
+      "source": "motor_temp",
+      "target": "FAILURE",
+      "adjacency_stability": 0.1,
+      "direction_stability": 0.0,
+      "used_by_engine": false,
+      "edge_source": "data"
+    }
+  ],
+  "failure_parents": {
+    "ambient": 0.0,
+    "load": 0.0,
+    "pump_speed": 0.0,
+    "wear": 0.0,
+    "coolant_flow": 0.0,
+    "motor_temp": 1.0,
+    "vibration": 1.0,
+    "oil_pressure": 0.0,
+    "power": 0.0,
+    "exhaust_temp": 0.0,
+    "noise_db": 0.0,
+    "humidity": 0.0,
+    "voltage": 0.0
+  },
+  "actions": {
+    "pump_speed x1.07": {
+      "do": {
+        "pump_speed": [
+          "scale",
+          1.07
+        ]
+      },
+      "mean": -0.15824145232540154,
+      "p05": -0.1652340532355241,
+      "p95": -0.15362696604785148,
+      "truth": -0.15117877837624033,
+      "effect_present_fraction": 1.0,
+      "label": "High",
+      "sentence": "pump_speed affects failure through: pump_speed -> coolant_flow -> motor_temp -> FAILURE. Raising it 7% is predicted to lower failure probability by 15.8 percentage points (52.8% -> 37.0%). Range across data samples: 15.4 to 16.5 points. Confidence: High.",
+      "path": [
+        [
+          "pump_speed",
+          "coolant_flow",
+          "motor_temp",
+          "FAILURE"
+        ]
+      ]
+    },
+    "pump_speed x1.15": {
+      "do": {
+        "pump_speed": [
+          "scale",
+          1.15
+        ]
+      },
+      "mean": -0.309510153507792,
+      "p05": -0.3231033673921276,
+      "p95": -0.300696499166111,
+      "truth": -0.3015290256493418,
+      "effect_present_fraction": 1.0,
+      "label": "High",
+      "sentence": "pump_speed affects failure through: pump_speed -> coolant_flow -> motor_temp -> FAILURE. Raising it 15% is predicted to lower failure probability by 31.0 percentage points (52.8% -> 21.9%). Range across data samples: 30.1 to 32.3 points. Confidence: High.",
+      "path": [
+        [
+          "pump_speed",
+          "coolant_flow",
+          "motor_temp",
+          "FAILURE"
+        ]
+      ]
+    },
+    "load x0.93": {
+      "do": {
+        "load": [
+          "scale",
+          0.93
+        ]
+      },
+      "mean": -0.12270939947755218,
+      "p05": -0.13614821091149762,
+      "p95": -0.10740744326517837,
+      "truth": -0.13804171748569227,
+      "effect_present_fraction": 1.0,
+      "label": "High",
+      "sentence": "load affects failure through: load -> motor_temp -> FAILURE; load -> vibration -> FAILURE. Lowering it 7% is predicted to lower failure probability by 12.3 percentage points (52.8% -> 40.5%). Range across data samples: 10.7 to 13.6 points. Confidence: High.",
+      "path": [
+        [
+          "load",
+          "motor_temp",
+          "FAILURE"
+        ],
+        [
+          "load",
+          "vibration",
+          "FAILURE"
+        ]
+      ]
+    },
+    "wear set 0.1": {
+      "do": {
+        "wear": [
+          "set",
+          0.1
+        ]
+      },
+      "mean": -0.5074241021691207,
+      "p05": -0.5319365180783724,
+      "p95": -0.4904597145875711,
+      "truth": -0.525846713125076,
+      "effect_present_fraction": 1.0,
+      "label": "High",
+      "sentence": "wear affects failure through: wear -> vibration -> FAILURE. Setting it to 0.1 is predicted to lower failure probability by 50.7 percentage points (52.8% -> 2.1%). Range across data samples: 49.0 to 53.2 points. Confidence: High.",
+      "path": [
+        [
+          "wear",
+          "vibration",
+          "FAILURE"
+        ]
+      ]
+    },
+    "exhaust_temp x0.9": {
+      "do": {
+        "exhaust_temp": [
+          "scale",
+          0.9
+        ]
+      },
+      "mean": 0.0,
+      "p05": 0.0,
+      "p95": 0.0,
+      "truth": 0.0,
+      "effect_present_fraction": 0.0,
+      "label": "No effect expected (no causal path found)",
+      "sentence": "exhaust_temp (exhaust_temp x0.9): No causal path to failure was found, so changing it is predicted to have no effect.",
+      "path": []
+    },
+    "noise_db x0.9": {
+      "do": {
+        "noise_db": [
+          "scale",
+          0.9
+        ]
+      },
+      "mean": 0.0,
+      "p05": 0.0,
+      "p95": 0.0,
+      "truth": 0.0,
+      "effect_present_fraction": 0.0,
+      "label": "No effect expected (no causal path found)",
+      "sentence": "noise_db (noise_db x0.9): No causal path to failure was found, so changing it is predicted to have no effect.",
+      "path": []
+    }
+  },
+  "baseline_risk": 0.5280402418618515
+}

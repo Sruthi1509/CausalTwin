@@ -1,0 +1,156 @@
+[
+  {
+    "source": "ambient",
+    "target": "motor_temp",
+    "lag": 0,
+    "oriented": true,
+    "strength": 0.18024481432319006
+  },
+  {
+    "source": "load",
+    "target": "motor_temp",
+    "lag": 1,
+    "oriented": true,
+    "strength": 0.4072683185973438
+  },
+  {
+    "source": "load",
+    "target": "vibration",
+    "lag": 0,
+    "oriented": true,
+    "strength": 0.08614434156717446
+  },
+  {
+    "source": "load",
+    "target": "power",
+    "lag": 0,
+    "oriented": true,
+    "strength": 0.8427837402848481
+  },
+  {
+    "source": "pump_speed",
+    "target": "coolant_flow",
+    "lag": 1,
+    "oriented": true,
+    "strength": 0.8506195969602229
+  },
+  {
+    "source": "pump_speed",
+    "target": "oil_pressure",
+    "lag": 0,
+    "oriented": true,
+    "strength": 0.5488117129183864
+  },
+  {
+    "source": "wear",
+    "target": "FAILURE",
+    "lag": 0,
+    "oriented": false,
+    "strength": 0.05872679180993441
+  },
+  {
+    "source": "coolant_flow",
+    "target": "motor_temp",
+    "lag": 1,
+    "oriented": true,
+    "strength": 0.45203996636625676
+  },
+  {
+    "source": "coolant_flow",
+    "target": "FAILURE",
+    "lag": 1,
+    "oriented": true,
+    "strength": 0.04074346659122796
+  },
+  {
+    "source": "motor_temp",
+    "target": "ambient",
+    "lag": 0,
+    "oriented": false,
+    "strength": 0.18024481432319006
+  },
+  {
+    "source": "motor_temp",
+    "target": "power",
+    "lag": 0,
+    "oriented": true,
+    "strength": 0.07554911770548817
+  },
+  {
+    "source": "motor_temp",
+    "target": "exhaust_temp",
+    "lag": 0,
+    "oriented": true,
+    "strength": 0.47410808311468
+  },
+  {
+    "source": "motor_temp",
+    "target": "FAILURE",
+    "lag": 0,
+    "oriented": false,
+    "strength": 0.033644281693028424
+  },
+  {
+    "source": "vibration",
+    "target": "load",
+    "lag": 0,
+    "oriented": false,
+    "strength": 0.08614434156717446
+  },
+  {
+    "source": "vibration",
+    "target": "oil_pressure",
+    "lag": 0,
+    "oriented": false,
+    "strength": 0.25669251491750905
+  },
+  {
+    "source": "vibration",
+    "target": "noise_db",
+    "lag": 0,
+    "oriented": true,
+    "strength": 0.8806625242382429
+  },
+  {
+    "source": "oil_pressure",
+    "target": "pump_speed",
+    "lag": 0,
+    "oriented": false,
+    "strength": 0.5488117129183864
+  },
+  {
+    "source": "oil_pressure",
+    "target": "vibration",
+    "lag": 0,
+    "oriented": false,
+    "strength": 0.25669251491750905
+  },
+  {
+    "source": "power",
+    "target": "load",
+    "lag": 0,
+    "oriented": false,
+    "strength": 0.8427837402848481
+  },
+  {
+    "source": "power",
+    "target": "motor_temp",
+    "lag": 0,
+    "oriented": false,
+    "strength": 0.07554911770548817
+  },
+  {
+    "source": "exhaust_temp",
+    "target": "motor_temp",
+    "lag": 0,
+    "oriented": false,
+    "strength": 0.47410808311468
+  },
+  {
+    "source": "noise_db",
+    "target": "vibration",
+    "lag": 0,
+    "oriented": false,
+    "strength": 0.8806625242382429
+  }
+]
