@@ -277,6 +277,32 @@ class CausalTwin:
 
         return items
 
+    def describe_equations(self):
+        """Return the learned causal equations in plain words (read-only helper)."""
+        lines = []
+        for v in self.topo_order:
+            parts = [f"{self.intercepts[v]:.3f}"]
+            for (src, lag), coef in zip(self.parents.get(v, []), self.coefs.get(v, [])):
+                if src == v and lag == 1:
+                    term = "its previous value"
+                elif src == v:
+                    term = f"its value {lag} steps ago"
+                elif lag == 0:
+                    term = src
+                else:
+                    term = f"{src} ({lag} step{'s' if lag > 1 else ''} ago)"
+                sign = "+" if coef >= 0 else "-"
+                parts.append(f"{sign} {abs(coef):.3f} x {term}")
+            lines.append(f"{v} = " + " ".join(parts))
+
+        if self.fail_parents and self.fail_coef is not None:
+            f_parts = [f"{self.fail_intercept:.3f}"]
+            for src, coef in zip(self.fail_parents, self.fail_coef):
+                sign = "+" if coef >= 0 else "-"
+                f_parts.append(f"{sign} {abs(coef):.3f} x {src}")
+            lines.append("FAILURE probability = sigmoid(" + " ".join(f_parts) + ")")
+        return lines
+
 
 if __name__ == "__main__":
     t_start = time.perf_counter()

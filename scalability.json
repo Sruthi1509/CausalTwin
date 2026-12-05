@@ -1,0 +1,36 @@
+{
+  "cpu_cores": 4,
+  "scaling": [
+    {
+      "N": 14,
+      "T": 2000,
+      "discovery_time_s": 2.336,
+      "fit_time_s": 0.081,
+      "whatif_time_s": 0.1216,
+      "recommend_time_s": 3.714
+    },
+    {
+      "N": 28,
+      "T": 2000,
+      "discovery_time_s": 8.079,
+      "fit_time_s": 0.178,
+      "whatif_time_s": 0.1987,
+      "recommend_time_s": 7.555
+    },
+    {
+      "N": 56,
+      "T": 2000,
+      "discovery_time_s": 18.98,
+      "fit_time_s": 0.342,
+      "whatif_time_s": 0.3198,
+      "recommend_time_s": 13.956
+    }
+  ],
+  "modular_test": {
+    "total_true_links": 64,
+    "modular_4x14_time_s": 8.427,
+    "modular_4x14_true_links_found": 64,
+    "joint_56_time_s": 17.555,
+    "joint_56_true_links_found": 64
+  }
+}
