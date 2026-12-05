@@ -1,0 +1,10 @@
+# CausalTwin 3-Minute Demo Script
+
+| Time | Section / Tab | What to show & say |
+| :--- | :--- | :--- |
+| **0:00 – 0:25** | **Problem** (Header banner & Sidebar) | Point to the banner: *"Most AI predicts WHAT will fail, not WHY."* Show the sidebar (`Worn machine (danger)`, current failure risk `52.8%`). Explain that when failure risk spikes, operators need to know which lever actually fixes the problem — not which alarm sensor correlates with it. |
+| **0:25 – 1:10** | **1. The proof** | Point to the 3 scoreboard cards: Normal ML gives wrong advice on **6 of 6** actions (e.g., claims lowering `noise_db` cuts risk by `12.2` points, and flips the sign on `pump_speed +7%` and `load -7%`). Show the horizontal bar chart: CausalTwin matches real simulator outcomes within **0.8 percentage points** and cleanly ignores both symptom decoys (`0.0`). |
+| **1:10 – 1:50** | **2. Causal graph** | Walk left-to-right from controllable knobs (blue) through intermediate sensors (grey) to `FAILURE` (red). Select `pump_speed` in **Show how this knob reaches failure** to highlight `pump_speed -> coolant_flow -> motor_temp -> FAILURE`. Toggle **Compare with the true hidden graph** and point to the `motor_temp` and `vibration` stability bars (`100%`). |
+| **1:50 – 2:35** | **3. What-if simulator** & **4. Recommendation** | In **What-if**, click **Try 'fixing' the noise sensor (decoy)** (`No effect: this is a symptom, not a cause`), then click **Raise pump +7%** and **Do maintenance (wear 0.1)** to show the risk drop on the time-series chart. Switch to **Recommendation** (30% target), show the ranked fixes (`Lower load by 8%`, `Raise pump_speed by 8%`, `Lower wear`), path confidence bars, decoy card, and the downloadable `recommendation_report.txt`. |
+| **2:35 – 3:00** | **5. About** (Impact, limits & next steps) | Summarize practical value for plant operators, reliability engineers, and SRE teams. State honest limits clearly: simulated factory truth, two supplied expert links, stability = repeatability across overlapping windows (not proof), and next steps of real-telemetry validation plus per-knob cost weights. |
+

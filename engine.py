@@ -134,7 +134,7 @@ class CausalTwin:
 
         return self
 
-    def risk(self, df, do=None, window=1000):
+    def risk(self, df, do=None, window=1000, return_series=False):
         """Simulate the last `window` steps under `do` and return mean failure probability."""
         sub = df.iloc[-window:]
         W = len(sub)
@@ -180,6 +180,8 @@ class CausalTwin:
         else:
             p_fail = np.full(W, _sigmoid(self.fail_intercept))
 
+        if return_series:
+            return float(p_fail.mean()), p_fail
         return float(p_fail.mean())
 
     def whatif(self, df, do, window=1000):
