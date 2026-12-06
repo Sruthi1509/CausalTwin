@@ -19,7 +19,8 @@ from ui.theme import PALETTE, inject_css, apply_chart_theme
 from ui.terms import SENSOR_LABELS, TOOLTIPS, label_of, humanize_paths, info_icon
 from ui.components import (
     TOUR_STEPS,
-    render_header,
+    render_header_and_nav,
+    render_chip_html,
     render_coach_bar,
     render_page_intro,
     render_kpi_card,
@@ -378,9 +379,9 @@ def build_risk_gauge(risk_val, title="Failure risk", height=220):
                 "bgcolor": PALETTE["bg"],
                 "bordercolor": PALETTE["border"],
                 "steps": [
-                    {"range": [0, 10], "color": "#ECFDF3"},
-                    {"range": [10, 30], "color": "#FFFAEB"},
-                    {"range": [30, 100], "color": "#FEF3F2"},
+                    {"range": [0, 10], "color": PALETTE["tint_good"]},
+                    {"range": [10, 30], "color": PALETTE["tint_warn"]},
+                    {"range": [30, 100], "color": PALETTE["tint_danger"]},
                 ],
             },
         )
@@ -456,10 +457,10 @@ def build_cause_map_figure(twin, conf_data, show_true_overlay=False, highlight_k
                 elif dir_stab < 0.7:
                     color, dash, style_note = PALETTE["warn"], "dot", "Direction uncertain"
                 else:
-                    color, dash, style_note = "#667085", "solid", "Found in data"
+                    color, dash, style_note = PALETTE["symptom"], "solid", "Found in data"
             else:
                 width = 2.4
-                color, dash = ("#667085", "solid")
+                color, dash = (PALETTE["symptom"], "solid")
                 style_note = "Expert rule" if edge_src == "expert" else "Cause link"
 
             edge_opacity = 1.0
@@ -592,7 +593,7 @@ def main():
     if "page" not in st.session_state:
         st.session_state["page"] = "Overview"
 
-    view_mode = render_header()
+    view_mode, selected_page = render_header_and_nav(PAGES)
     detailed = (view_mode == "Detailed")
 
     if "active_factory" not in st.session_state:
@@ -604,16 +605,15 @@ def main():
     naive_clf = factory["naive_clf"]
     conf_data = factory.get("ranges") or {}
 
-    # Sidebar: minimal Factory + Situation + Risk card
+    # Sidebar: dark navy with full-width stacked buttons
     with st.sidebar:
         st.markdown(
-            f'<div style="font-size:15px;font-weight:600;color:{PALETTE["text"]};margin-bottom:4px;">'
+            f'<div style="font-size:15px;font-weight:600;color:#FFFFFF;margin-bottom:4px;">'
             f'Factory {info_icon("factory_seed")}</div>'
-            f'<div style="font-size:14px;color:{PALETTE["muted"]};margin-bottom:8px;">{factory["name"]}</div>',
+            f'<div style="font-size:14px;color:#CBD5E1;margin-bottom:10px;">{factory["name"]}</div>',
             unsafe_allow_html=True,
         )
-        sb1, sb2 = st.columns(2)
-        if sb1.button("Build a new factory", help=tip("factory_seed"), width="stretch"):
+        if st.button("Build a new factory", help=tip("factory_seed"), width="stretch"):
             new_seed = int(np.random.default_rng().integers(300, 999))
             if new_seed == factory["seed"]:
                 new_seed += 1
@@ -624,7 +624,7 @@ def main():
                 st.session_state["proof_30s"] = {"seed": new_seed, "log": rlog, "eval": nev}
                 st.session_state["lab_log"] = rlog
             st.rerun()
-        if sb2.button("Reset", disabled=factory["is_default"], help="Switch back to the default factory.", width="stretch"):
+        if st.button("Reset to default", disabled=factory["is_default"], help="Switch back to the default factory.", width="stretch"):
             st.session_state["active_factory"] = build_default_factory()
             st.session_state.pop("proof_30s", None)
             st.session_state.pop("lab_log", None)
@@ -632,7 +632,7 @@ def main():
 
         st.markdown("---")
         st.markdown(
-            f'<div style="font-size:15px;font-weight:600;color:{PALETTE["text"]};margin-bottom:4px;">'
+            f'<div style="font-size:15px;font-weight:600;color:#FFFFFF;margin-bottom:6px;">'
             f'Situation {info_icon("situation")}</div>',
             unsafe_allow_html=True,
         )
@@ -662,18 +662,6 @@ def main():
         st.markdown("")
         render_sidebar_risk_card(current_risk, situation_label)
 
-    # Horizontal pill navigation (apply pending_page before widget instantiation)
-    if "pending_page" in st.session_state:
-        st.session_state["page"] = st.session_state.pop("pending_page")
-    selected_page = st.pills(
-        "Navigation",
-        PAGES,
-        key="page",
-        label_visibility="collapsed",
-    )
-    if selected_page is None:
-        selected_page = "Overview"
-
     render_coach_bar()
     proof_eval = evaluate_factory_proof(
         factory, scenario_df, situation_label=situation_label, scenario_len=scenario_len, sit_do=sit_do
@@ -701,45 +689,55 @@ def main():
 
         top_l, top_r = st.columns([1.2, 2.2])
         with top_l:
-            r_col = PALETTE["good"] if current_risk < 0.10 else (PALETTE["warn"] if current_risk < 0.30 else PALETTE["danger"])
+            r_tone = "good" if current_risk < 0.10 else ("warn" if current_risk < 0.30 else "danger")
+            r_chip = "Low" if current_risk < 0.10 else ("Elevated" if current_risk < 0.30 else "High")
             render_kpi_card(
                 f"Current failure risk ({situation_label})",
                 f"{current_risk * 100:.1f}%",
-                subtitle="Calculated over the latest 1,000 sensor readings.",
-                color=r_col,
+                subtitle="Calculated over the latest 1,000 readings.",
+                tone=r_tone,
                 term_key="failure_risk",
+                chip_text=r_chip,
+                chip_tone=r_tone,
             )
         with top_r:
-            st.markdown('<div class="ct-card">', unsafe_allow_html=True)
-            st.markdown("**Verify in 30 seconds**")
-            st.write("Generate a brand-new machine with randomized physics and watch CausalTwin learn it from scratch.")
-            b_run, b_tour, _ = st.columns([1.3, 1.1, 0.8])
-            if b_run.button("Run the 30-second test", type="primary", help=tip("factory_seed"), width="stretch"):
-                new_seed = int(np.random.default_rng().integers(300, 999))
-                if new_seed == factory["seed"]:
-                    new_seed += 1
-                with st.spinner("Learning cause and effect from 6,000 readings..."):
-                    nf, rlog = build_random_factory(new_seed, jitter=DEFAULT_JITTER)
-                    nev = evaluate_factory_proof(nf, nf["test"].iloc[:6000], "Worn machine", 6000, None)
-                    st.session_state["active_factory"] = nf
-                    st.session_state["proof_30s"] = {"seed": new_seed, "log": rlog, "eval": nev}
-                    st.session_state["lab_log"] = rlog
-                st.rerun()
-            if b_tour.button("Take the 2-minute tour", width="stretch"):
-                st.session_state["tour_active"] = True
-                st.session_state["tour_step"] = 0
-                st.session_state["pending_page"] = TOUR_STEPS[0][0]
-                st.rerun()
-            st.markdown("</div>", unsafe_allow_html=True)
+            with st.container(border=True, key="overview_verify_card"):
+                st.markdown(
+                    f'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">'
+                    f'<span style="font-size:16px;font-weight:600;color:{PALETTE["text"]};">Verify in 30 seconds</span>'
+                    f'{render_chip_html("Verified live", "knob")}'
+                    "</div>",
+                    unsafe_allow_html=True,
+                )
+                st.write("Generate a brand-new machine with randomized physics and watch CausalTwin learn it from scratch.")
+                b_run, b_tour, _ = st.columns([1.35, 1.15, 0.7])
+                if b_run.button("Run the 30-second test", type="primary", help=tip("factory_seed"), width="stretch"):
+                    new_seed = int(np.random.default_rng().integers(300, 999))
+                    if new_seed == factory["seed"]:
+                        new_seed += 1
+                    with st.spinner("Learning cause and effect from 6,000 readings..."):
+                        nf, rlog = build_random_factory(new_seed, jitter=DEFAULT_JITTER)
+                        nev = evaluate_factory_proof(nf, nf["test"].iloc[:6000], "Worn machine", 6000, None)
+                        st.session_state["active_factory"] = nf
+                        st.session_state["proof_30s"] = {"seed": new_seed, "log": rlog, "eval": nev}
+                        st.session_state["lab_log"] = rlog
+                    st.rerun()
+                if b_tour.button("Take the 2-minute tour", width="stretch"):
+                    st.session_state["tour_active"] = True
+                    st.session_state["tour_step"] = 0
+                    st.session_state["pending_page"] = TOUR_STEPS[0][0]
+                    st.rerun()
 
-        # Three evidence cards
+        # Three equal-height evidence cards with exact meaning colors
+        err_tone = "good" if proof_eval["worst_err_pts"] < 3.0 else "warn"
+        dec_tone = "good" if proof_eval["decoy_ignored"] == 2 else "warn"
         e1, e2, e3 = st.columns(3)
         with e1:
             render_kpi_card(
                 "Links found",
                 f"{lb['total']} of {lb['truth_total']}",
                 subtitle="Causes separated from symptoms.",
-                color=PALETTE["knob"],
+                tone="knob",
                 term_key="causal_chain",
             )
         with e2:
@@ -747,7 +745,7 @@ def main():
                 "Worst error vs reality",
                 f"{proof_eval['worst_err_pts']:.1f} points",
                 subtitle=f"Across 6 test changes in {situation_label}.",
-                color=PALETTE["good"],
+                tone=err_tone,
                 term_key="points",
             )
         with e3:
@@ -755,14 +753,20 @@ def main():
                 "Misleading sensors ignored",
                 f"{proof_eval['decoy_ignored']} of 2",
                 subtitle="Exhaust temperature and noise level.",
-                color=PALETTE["good"],
+                tone=dec_tone,
                 term_key="symptom",
             )
 
-        st.caption(
-            f"Honest link breakdown: from data alone: {lb['data_alone']} | "
-            f"from failure-cause step: {lb['failure_step']} | "
-            f"from expert knowledge: {lb['expert']} (total: {lb['total']} of {lb['truth_total']})."
+        # Readable 14px honest link breakdown inside a small info card with (i) tooltip
+        st.markdown(
+            f'<div class="ct-info-card">'
+            f"{info_icon('expert_knowledge')}"
+            f"<span><strong>Honest link breakdown:</strong> from data alone: <strong>{lb['data_alone']}</strong> | "
+            f"from failure-cause step: <strong>{lb['failure_step']}</strong> | "
+            f"from expert knowledge: <strong>{lb['expert']}</strong> "
+            f"(total: <strong>{lb['total']} of {lb['truth_total']}</strong>).</span>"
+            "</div>",
+            unsafe_allow_html=True,
         )
 
         if situation_label != "Healthy" and top_root_pts > 0.5:
@@ -798,6 +802,25 @@ def main():
                     for line in p30["log"]:
                         st.text(line)
 
+        st.subheader("How it works")
+        hw_steps = [
+            ("Step 1", "Learn cause and effect", "Find which dials actually drive sensors and failure."),
+            ("Step 2", "Test a change safely", "Preview adjustments inside the twin before touching hardware."),
+            ("Step 3", "Find the smallest fix", "Rank the smallest real changes to hit your risk goal."),
+            ("Step 4", "Show how sure we are", "Check consistency across samples and ignore symptoms."),
+        ]
+        hw_cols = st.columns(4)
+        for col, (snum, stitle, sdesc) in zip(hw_cols, hw_steps):
+            with col:
+                st.markdown(
+                    '<div class="ct-step-card">'
+                    f'<div class="ct-step-num">{snum}</div>'
+                    f'<div class="ct-step-title">{stitle}</div>'
+                    f'<div class="ct-step-desc">{sdesc}</div>'
+                    "</div>",
+                    unsafe_allow_html=True,
+                )
+
     # ------------------------------------------------------------------
     # PAGE 2: WHY TRUST IT
     # ------------------------------------------------------------------
@@ -814,21 +837,21 @@ def main():
             render_kpi_card(
                 "Standard model wrong advice",
                 f"{proof_eval['wrong_count']} of 6",
-                color=PALETTE["danger"],
+                tone="danger" if proof_eval["wrong_count"] > 0 else "good",
                 term_key="standard_model",
             )
         with s2:
             render_kpi_card(
                 "CausalTwin worst error",
                 f"{proof_eval['worst_err_pts']:.1f} points",
-                color=PALETTE["good"],
+                tone="good" if proof_eval["worst_err_pts"] < 3.0 else "warn",
                 term_key="points",
             )
         with s3:
             render_kpi_card(
                 "Misleading sensors ignored",
                 f"{proof_eval['decoy_ignored']} of 2",
-                color=PALETTE["good"],
+                tone="good" if proof_eval["decoy_ignored"] == 2 else "warn",
                 term_key="symptom",
             )
 
@@ -962,25 +985,36 @@ def main():
         with g_col:
             st.plotly_chart(fig_map, width="stretch")
         with side_col:
-            st.markdown('<div class="ct-card">', unsafe_allow_html=True)
-            st.markdown(f"**Chain of cause and effect** {info_icon('causal_chain')}", unsafe_allow_html=True)
-            if highlight_raw == "(none)":
-                st.write("Choose a knob above to highlight its path to failure.")
-            elif highlighted_paths:
-                st.write(f"**{chosen_label}** affects failure through: {humanize_paths(highlighted_paths)}.")
-            else:
-                st.write(f"No chain from {chosen_label} to failure was found.")
-            st.markdown("---")
-            st.markdown(
-                f'<div style="font-size:13px;color:{PALETTE["muted"]};">'
-                f"<strong>Links found:</strong> {lb['total']} of {lb['truth_total']}<br>"
-                f"From data alone: {lb['data_alone']}<br>"
-                f"From failure-cause step: {lb['failure_step']}<br>"
-                f"From expert knowledge: {lb['expert']}"
-                "</div>",
-                unsafe_allow_html=True,
-            )
-            st.markdown("</div>", unsafe_allow_html=True)
+            with st.container(border=True, key="cause_map_side_card"):
+                st.markdown(f"**Chain of cause and effect** {info_icon('causal_chain')}", unsafe_allow_html=True)
+                if highlight_raw == "(none)":
+                    st.write("Choose a knob above to highlight its path to failure.")
+                elif highlighted_paths:
+                    st.write(f"**{chosen_label}** affects failure through: {humanize_paths(highlighted_paths)}.")
+                else:
+                    st.write(f"No chain from {chosen_label} to failure was found.")
+                st.markdown("---")
+                st.markdown(
+                    f'<div style="font-size:13px;color:{PALETTE["muted"]};line-height:1.6;">'
+                    f"<strong>Links found:</strong> {lb['total']} of {lb['truth_total']}<br>"
+                    f"From data alone: {lb['data_alone']}<br>"
+                    f"From failure-cause step: {lb['failure_step']}<br>"
+                    f"From expert knowledge: {lb['expert']}"
+                    "</div>",
+                    unsafe_allow_html=True,
+                )
+
+            with st.container(border=True, key="cause_map_legend_card"):
+                st.markdown("**Map legend**")
+                st.markdown(
+                    f'<div style="font-size:13px;color:{PALETTE["text"]};line-height:1.7;">'
+                    f'<span style="color:{PALETTE["knob"]};font-weight:700;">&#9679;</span> Control knobs<br>'
+                    f'<span style="color:{PALETTE["danger"]};font-weight:700;">&#9679;</span> Failure outcome<br>'
+                    f'<span style="color:{PALETTE["symptom"]};font-weight:700;">&#9679;</span> Symptom / internal sensors<br>'
+                    f'<span style="color:{PALETTE["unused"]};font-weight:700;">&#9679;</span> Unused sensors'
+                    "</div>",
+                    unsafe_allow_html=True,
+                )
 
         if detailed and conf_data:
             st.caption(
@@ -1260,7 +1294,12 @@ def main():
                     if not item.get("reached_target", True):
                         st.caption(f"Target {target_pct}% was not reached within slider limits; showing strongest available fix.")
                 with cr:
-                    st.write(f"**Confidence:** {conf_word}")
+                    conf_tone = "good" if conf_word == "High" else ("warn" if conf_word == "Medium" else "symptom")
+                    st.markdown(
+                        f'<div style="margin-bottom:6px;"><strong>Confidence:</strong> '
+                        f'{render_chip_html(conf_word, conf_tone)}</div>',
+                        unsafe_allow_html=True,
+                    )
                     if detailed and conf_data:
                         st.caption(f"Chain consistency: {p_conf * 100:.0f}%")
                         st.progress(min(max(p_conf, 0.0), 1.0))
@@ -1283,7 +1322,7 @@ def main():
 
         decoy_names = ", ".join(label_of(d["lever"]) for d in decoy_recs) if decoy_recs else "Exhaust temperature, Noise level"
         st.markdown(
-            f'<div class="ct-card" style="background:#F2F4F7;color:#344054;">'
+            f'<div class="ct-card" style="background:{PALETTE["tint_symptom"]};color:{PALETTE["text"]};border-left:4px solid {PALETTE["symptom"]};">'
             f"<strong>Misleading sensors ({decoy_names}):</strong> No effect expected — changing warning-sign sensors does not lower failure risk."
             "</div>",
             unsafe_allow_html=True,

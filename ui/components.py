@@ -1,4 +1,4 @@
-"""Reusable UI components (header, coach bar, KPI cards, callouts, risk card)."""
+"""Reusable UI components (navy header band, coach bar, tinted KPI cards, chips, callouts)."""
 import html
 import streamlit as st
 from ui.theme import PALETTE
@@ -7,7 +7,7 @@ from ui.terms import info_icon, TOOLTIPS
 TOUR_STEPS = [
     ("Overview", "Look at the live failure risk and run the 30-second test to see CausalTwin learn a new factory from scratch."),
     ("Why trust it", "Compare the standard prediction model against CausalTwin and reality across six real and misleading changes."),
-    ("Cause map", "Follow the cause-and-effect map from blue control knobs to failure, and click a knob to trace its chain."),
+    ("Cause map", "Follow the cause-and-effect map from blue control knobs to failure, and select a knob to trace its chain."),
     ("Try a change", "Test real knobs versus warning-sign sensors with the sliders, or challenge the AI against reality."),
     ("Best fix", "Review the smallest fixes ranked for your risk goal, plus expected savings and a downloadable report."),
     ("Live replay", "Step through arriving sensor data to watch CausalTwin alert above 30% risk and suggest fixes."),
@@ -20,31 +20,61 @@ _SVGS = {
     "danger": '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
 }
 
+_TONES = {
+    "knob": (PALETTE["knob"], PALETTE["tint_knob"]),
+    "good": (PALETTE["good"], PALETTE["tint_good"]),
+    "warn": (PALETTE["warn"], PALETTE["tint_warn"]),
+    "danger": (PALETTE["danger"], PALETTE["tint_danger"]),
+    "symptom": (PALETTE["symptom"], PALETTE["tint_symptom"]),
+}
 
-def render_header():
-    """Render top wordmark, tagline, and Simple | Detailed segmented switch."""
-    c_left, c_right = st.columns([3.2, 1.1])
-    with c_left:
-        st.markdown(
-            f'<div style="font-size:28px;font-weight:700;color:{PALETTE["text"]};line-height:1.15;">CausalTwin</div>'
-            f'<div style="font-size:15px;color:{PALETTE["muted"]};margin-top:2px;">'
-            "Finds why a system is failing and the smallest fix that prevents it"
-            "</div>",
-            unsafe_allow_html=True,
-        )
-    with c_right:
-        if "view_mode" not in st.session_state:
-            st.session_state["view_mode"] = "Simple"
-        mode = st.segmented_control(
-            "View mode",
-            ["Simple", "Detailed"],
-            key="view_mode",
+
+def render_chip_html(text, tone="knob"):
+    """Return HTML for a small rounded status chip in the given meaning tone."""
+    safe_tone = tone if tone in _TONES else "knob"
+    return f'<span class="ct-chip ct-chip-{safe_tone}">{html.escape(text)}</span>'
+
+
+def render_header_and_nav(pages):
+    """Render the full-width navy header band with wordmark, Simple|Detailed switch, and pill nav."""
+    if "pending_page" in st.session_state:
+        st.session_state["page"] = st.session_state.pop("pending_page")
+    if "view_mode" not in st.session_state:
+        st.session_state["view_mode"] = "Simple"
+
+    with st.container(key="top_header_band"):
+        c_left, c_right = st.columns([3.5, 1.15], vertical_alignment="center")
+        with c_left:
+            st.markdown(
+                '<div style="font-size:28px;font-weight:700;color:#FFFFFF;line-height:1.15;">CausalTwin</div>'
+                '<div style="font-size:15px;color:#CBD5E1;margin-top:3px;">'
+                "Finds why a system is failing and the smallest fix that prevents it"
+                "</div>",
+                unsafe_allow_html=True,
+            )
+        with c_right:
+            mode = st.segmented_control(
+                "View mode",
+                ["Simple", "Detailed"],
+                key="view_mode",
+                label_visibility="collapsed",
+                width="stretch",
+                help="Simple hides technical columns and run logs; Detailed shows full metrics.",
+            )
+            if mode is None:
+                mode = "Simple"
+
+        st.markdown('<div style="height:8px;"></div>', unsafe_allow_html=True)
+        selected_page = st.pills(
+            "Navigation",
+            pages,
+            key="page",
             label_visibility="collapsed",
-            help="Simple hides technical columns and run logs; Detailed shows full metrics.",
         )
-        if mode is None:
-            mode = "Simple"
-    return mode
+        if selected_page is None:
+            selected_page = "Overview"
+
+    return mode, selected_page
 
 
 def render_coach_bar():
@@ -58,7 +88,7 @@ def render_coach_bar():
     st.markdown(
         f'<div class="ct-coach">'
         f'<div style="font-size:13px;font-weight:600;color:{PALETTE["knob"]};">'
-        f'Guided tour: Step {idx + 1} of {len(TOUR_STEPS)} — {html.escape(page_name)}</div>'
+        f"Guided tour: Step {idx + 1} of {len(TOUR_STEPS)} — {html.escape(page_name)}</div>"
         f'<div style="font-size:14px;color:{PALETTE["text"]};margin-top:2px;">{html.escape(tip_text)}</div>'
         "</div>",
         unsafe_allow_html=True,
@@ -81,11 +111,11 @@ def render_coach_bar():
 
 def render_page_intro(title, purpose, how_to_read):
     """Render page heading, one-line purpose, and a compact 'How to read this' popover."""
-    c_title, c_pop = st.columns([4, 1.1])
+    c_title, c_pop = st.columns([4, 1.2], vertical_alignment="center")
     with c_title:
         st.subheader(title)
         st.markdown(
-            f'<div style="font-size:15px;color:{PALETTE["muted"]};margin-top:-6px;margin-bottom:12px;">'
+            f'<div style="font-size:15px;color:{PALETTE["muted"]};margin-top:-4px;margin-bottom:12px;">'
             f"{html.escape(purpose)}</div>",
             unsafe_allow_html=True,
         )
@@ -94,16 +124,22 @@ def render_page_intro(title, purpose, how_to_read):
             st.markdown(how_to_read)
 
 
-def render_kpi_card(label, value, subtitle="", color=None, term_key=None):
-    """Render a clean bordered KPI card with tabular numerals and optional tooltip."""
-    val_col = color or PALETTE["text"]
+def render_kpi_card(label, value, subtitle="", tone="knob", term_key=None, chip_text=None, chip_tone=None):
+    """Render an equal-height KPI card with 4px meaning left border and tinted top header."""
+    fg, bg_tint = _TONES.get(tone, _TONES["knob"])
     tip_html = info_icon(term_key) if term_key else ""
+    chip_html = render_chip_html(chip_text, chip_tone or tone) if chip_text else ""
     sub_html = f'<div class="ct-kpi-sub">{html.escape(subtitle)}</div>' if subtitle else ""
     st.markdown(
-        f'<div class="ct-card">'
-        f'<div class="ct-kpi-label">{html.escape(label)} {tip_html}</div>'
-        f'<div class="ct-kpi-value" style="color:{val_col};">{html.escape(str(value))}</div>'
+        f'<div class="ct-kpi-card" style="border-left-color:{fg};">'
+        f'<div class="ct-kpi-top" style="background:{bg_tint};">'
+        f'<span style="display:inline-flex;align-items:center;gap:6px;">{html.escape(label)} {tip_html}</span>'
+        f"{chip_html}"
+        "</div>"
+        '<div class="ct-kpi-body">'
+        f'<div class="ct-kpi-value" style="color:{fg};">{html.escape(str(value))}</div>'
         f"{sub_html}"
+        "</div>"
         "</div>",
         unsafe_allow_html=True,
     )
@@ -123,36 +159,31 @@ def render_callout(message, kind="info"):
 
 
 def render_sidebar_risk_card(risk_val, situation_label):
-    """Render the clean sidebar failure-risk card with status word and tooltip."""
+    """Render the dark-navy sidebar risk card with >= 4.5:1 contrast and status chip."""
     if risk_val < 0.10:
-        status, col = "Low", PALETTE["good"]
+        status, tone, dark_num = "Low", "good", "#6EE7B7"
         note = "Operating safely within normal bounds."
     elif risk_val < 0.30:
-        status, col = "Elevated", PALETTE["warn"]
+        status, tone, dark_num = "Elevated", "warn", "#FCD34D"
         note = "Risk is rising; monitor or plan an adjustment."
     else:
-        status, col = "High", PALETTE["danger"]
+        status, tone, dark_num = "High", "danger", "#FCA5A5"
         note = "Action recommended to avoid failure."
 
     tip_html = info_icon("failure_risk")
+    chip_html = render_chip_html(status, tone)
     st.sidebar.markdown(
-        f'<div class="ct-card">'
-        f'<div class="ct-kpi-label">Failure risk {tip_html}</div>'
-        f'<div style="display:flex;align-items:baseline;gap:10px;">'
-        f'<span class="ct-kpi-value" style="color:{col};">{risk_val * 100:.1f}%</span>'
-        f'<span style="font-size:14px;font-weight:600;color:{col};">{status}</span>'
+        f'<div class="ct-sidebar-risk">'
+        f'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">'
+        f'<span style="font-size:14px;font-weight:500;color:#E2E8F0;display:inline-flex;align-items:center;gap:6px;">'
+        f"Failure risk {tip_html}</span>"
+        f"{chip_html}"
         "</div>"
-        f'<div class="ct-kpi-sub">{html.escape(note)} ({html.escape(situation_label)})</div>'
+        f'<div style="font-size:38px;font-weight:700;line-height:1.1;color:{dark_num};font-variant-numeric:tabular-nums;">'
+        f"{risk_val * 100:.1f}%</div>"
+        f'<div style="font-size:13px;color:#CBD5E1;margin-top:8px;line-height:1.4;">'
+        f"{html.escape(note)} ({html.escape(situation_label)})</div>"
         "</div>",
-        unsafe_allow_html=True,
-    )
-
-
-def render_inline_label(text, term_key):
-    """Render a plain label paired with a hover/focus (i) tooltip."""
-    st.markdown(
-        f'<span style="font-size:14px;font-weight:500;color:{PALETTE["text"]};">'
-        f"{html.escape(text)}</span> {info_icon(term_key)}",
         unsafe_allow_html=True,
     )
 
@@ -160,4 +191,3 @@ def render_inline_label(text, term_key):
 def tip(term_key):
     """Shortcut for native Streamlit help= parameter."""
     return TOOLTIPS.get(term_key, "")
-
