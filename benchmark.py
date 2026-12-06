@@ -31,6 +31,13 @@ def _eval_one_factory(seed):
 
     truth_adj = {frozenset((a, b)) for a, b, _ in TRUE_EDGES if a != b}
     engine_adj = {frozenset((u, v)) for u, v in twin.full_graph.edges()}
+    expert_adj = {frozenset(("wear", "vibration")), frozenset(("wear", "oil_pressure"))}
+    fail_adj = {frozenset((p, "FAILURE")) for p in twin.fail_parents}
+    data_adj = engine_adj - expert_adj - fail_adj
+
+    data_hits = len(data_adj & truth_adj)
+    fail_hits = len(fail_adj & truth_adj)
+    expert_hits = len((expert_adj & engine_adj) & truth_adj)
     hits = len(engine_adj & truth_adj)
     precision = float(hits / max(len(engine_adj), 1))
     failure_causes_correct = set(twin.fail_parents) == {"motor_temp", "vibration"}
@@ -69,6 +76,9 @@ def _eval_one_factory(seed):
 
     return {
         "seed": int(seed),
+        "data_links_found": int(data_hits),
+        "failure_links_found": int(fail_hits),
+        "expert_links_found": int(expert_hits),
         "links_found": int(hits),
         "true_links_total": int(len(truth_adj)),
         "precision": round(precision, 4),
@@ -90,11 +100,13 @@ def main():
 
     errs = [r["worst_error_pp"] for r in rows]
     links = [r["links_found"] for r in rows]
+    data_links = [r["data_links_found"] for r in rows]
     ml_wrong = [r["normal_ml_wrong_count"] for r in rows]
 
     summary = {
         "num_factories": len(rows),
         "jitter": DEFAULT_JITTER,
+        "median_data_links_found": float(np.median(data_links)),
         "median_links_found": float(np.median(links)),
         "worst_links_found": int(min(links)),
         "median_worst_error_pp": round(float(np.median(errs)), 2),

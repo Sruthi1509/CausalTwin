@@ -59,11 +59,19 @@ class CausalTwin:
             key = (src, dst, int(lag))
             edge_map[key] = max(edge_map.get(key, 0.0), 10.0)
 
-        # 2. Find lag-0 parents of FAILURE via standardized statsmodels Logit
-        X_std = (train_df[VARS] - train_df[VARS].mean()) / train_df[VARS].std()
-        X_logit = sm.add_constant(X_std)
-        logit_res = sm.Logit(train_df["fail"], X_logit).fit(disp=False)
-        self.fail_parents = [v for v in VARS if logit_res.pvalues[v] < FAILURE_P]
+        # 2. Find lag-0 parents of FAILURE via backward elimination on standardized Logit
+        stds = train_df[VARS].std().replace(0.0, 1.0)
+        X_std = (train_df[VARS] - train_df[VARS].mean()) / stds
+        remaining = list(VARS)
+        while remaining:
+            X_logit = sm.add_constant(X_std[remaining])
+            logit_res = sm.Logit(train_df["fail"], X_logit).fit(disp=False)
+            pvals = logit_res.pvalues[remaining]
+            worst_col = pvals.idxmax()
+            if pvals[worst_col] < FAILURE_P:
+                break
+            remaining.remove(worst_col)
+        self.fail_parents = remaining
 
         # 3. Build lag-0 DiGraph and break any cycles by removing the weakest edge
         G = nx.DiGraph()

@@ -2,18 +2,22 @@
   "summary": {
     "num_factories": 20,
     "jitter": 0.2,
+    "median_data_links_found": 10.0,
     "median_links_found": 14.0,
     "worst_links_found": 11,
-    "median_worst_error_pp": 1.23,
-    "worst_case_error_pp": 18.33,
-    "failure_causes_correct_count": 17,
+    "median_worst_error_pp": 1.15,
+    "worst_case_error_pp": 13.03,
+    "failure_causes_correct_count": 18,
     "decoys_ignored_count": 18,
     "median_normal_ml_wrong": 6.0,
-    "runtime_seconds": 94.98
+    "runtime_seconds": 94.82
   },
   "factories": [
     {
       "seed": 100,
+      "data_links_found": 10,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 14,
       "true_links_total": 14,
       "precision": 1.0,
@@ -28,6 +32,9 @@
     },
     {
       "seed": 101,
+      "data_links_found": 10,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 14,
       "true_links_total": 14,
       "precision": 1.0,
@@ -42,6 +49,9 @@
     },
     {
       "seed": 102,
+      "data_links_found": 10,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 14,
       "true_links_total": 14,
       "precision": 1.0,
@@ -56,6 +66,9 @@
     },
     {
       "seed": 103,
+      "data_links_found": 10,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 14,
       "true_links_total": 14,
       "precision": 0.9333,
@@ -70,6 +83,9 @@
     },
     {
       "seed": 104,
+      "data_links_found": 7,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 11,
       "true_links_total": 14,
       "precision": 1.0,
@@ -84,6 +100,9 @@
     },
     {
       "seed": 105,
+      "data_links_found": 9,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 13,
       "true_links_total": 14,
       "precision": 1.0,
@@ -98,6 +117,9 @@
     },
     {
       "seed": 106,
+      "data_links_found": 10,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 14,
       "true_links_total": 14,
       "precision": 0.9333,
@@ -113,6 +135,9 @@
     },
     {
       "seed": 107,
+      "data_links_found": 10,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 14,
       "true_links_total": 14,
       "precision": 1.0,
@@ -127,6 +152,9 @@
     },
     {
       "seed": 108,
+      "data_links_found": 10,
+      "failure_links_found": 0,
+      "expert_links_found": 2,
       "links_found": 12,
       "true_links_total": 14,
       "precision": 0.8571,
@@ -141,6 +169,9 @@
     },
     {
       "seed": 109,
+      "data_links_found": 10,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 14,
       "true_links_total": 14,
       "precision": 0.9333,
@@ -155,6 +186,9 @@
     },
     {
       "seed": 110,
+      "data_links_found": 10,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 14,
       "true_links_total": 14,
       "precision": 1.0,
@@ -169,6 +203,9 @@
     },
     {
       "seed": 111,
+      "data_links_found": 10,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 14,
       "true_links_total": 14,
       "precision": 0.9333,
@@ -183,6 +220,9 @@
     },
     {
       "seed": 112,
+      "data_links_found": 10,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 14,
       "true_links_total": 14,
       "precision": 0.9333,
@@ -197,6 +237,9 @@
     },
     {
       "seed": 113,
+      "data_links_found": 10,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 14,
       "true_links_total": 14,
       "precision": 0.9333,
@@ -211,6 +254,9 @@
     },
     {
       "seed": 114,
+      "data_links_found": 10,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 14,
       "true_links_total": 14,
       "precision": 1.0,
@@ -225,6 +271,9 @@
     },
     {
       "seed": 115,
+      "data_links_found": 10,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 14,
       "true_links_total": 14,
       "precision": 1.0,
@@ -239,6 +288,9 @@
     },
     {
       "seed": 116,
+      "data_links_found": 10,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 14,
       "true_links_total": 14,
       "precision": 1.0,
@@ -253,6 +305,9 @@
     },
     {
       "seed": 117,
+      "data_links_found": 10,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 14,
       "true_links_total": 14,
       "precision": 1.0,
@@ -267,19 +322,26 @@
     },
     {
       "seed": 118,
-      "links_found": 13,
+      "data_links_found": 10,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
+      "links_found": 14,
       "true_links_total": 14,
       "precision": 1.0,
-      "failure_causes_correct": false,
+      "failure_causes_correct": true,
       "failure_causes": [
-        "motor_temp"
+        "motor_temp",
+        "vibration"
       ],
-      "worst_error_pp": 18.33,
+      "worst_error_pp": 0.5,
       "decoys_ignored": true,
       "normal_ml_wrong_count": 6
     },
     {
       "seed": 119,
+      "data_links_found": 10,
+      "failure_links_found": 2,
+      "expert_links_found": 2,
       "links_found": 14,
       "true_links_total": 14,
       "precision": 1.0,

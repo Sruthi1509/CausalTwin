@@ -53,6 +53,7 @@ Run `app.py` and step through the 8 tabs:
 
 ## Results (default factory, `test = simulate(T=6000, seed=2)`, last 1,000 rows)
 
+Default factory link breakdown: **14 of 14** true links (from data alone: **10**, from the failure-cause step: **2**, from expert knowledge: **2**).
 CausalTwin baseline risk `52.8%` vs simulator truth baseline `53.6%`:
 
 | Action | Normal ML says | CausalTwin says | What really happens (truth) | 90% window range (pp) | Confidence label |
@@ -66,11 +67,12 @@ CausalTwin baseline risk `52.8%` vs simulator truth baseline `53.6%`:
 
 ## Benchmark summary (20 jittered factories, `seeds 100-119`, `jitter=0.2`)
 
-Measured by `benchmark.py` and saved in `benchmark.json` (verified on 10-factory safety pre-test `seeds 200-209`: `80%` pass rate, `8/10`):
+Measured by `benchmark.py` using backward-elimination failure selection (`p < 0.01`) and saved in `benchmark.json` (verified on 10-factory safety pre-test `seeds 200-209`: `90%` pass rate, `9/10`; hold-out `seeds 300-319`: `17/20` exact failure causes, `20/20` decoys ignored):
 
-- **Median true links found:** `14.0` of `14` (worst: `11`)
-- **Median worst error across 6 actions:** `1.23` percentage points (worst case: `18.33` pp when a collinear sensor hid one failure cause)
-- **Exact failure causes `{motor_temp, vibration}` recovered:** `17` of `20` factories
+- **Median true links found (data alone):** `10.0` of `10`
+- **Median true links found (final engine graph):** `14.0` of `14` (from data alone: `10`, failure-cause step: `2`, expert knowledge: `2`; worst total: `11`)
+- **Median worst error across 6 actions:** `1.15` percentage points (worst case: `13.03` pp)
+- **Exact failure causes `{motor_temp, vibration}` recovered:** `18` of `20` factories
 - **Both decoy sensors ignored:** `18` of `20` factories
 - **Normal ML wrong advice (median):** `6.0` of `6` actions
 
@@ -82,8 +84,8 @@ Measured by `benchmark.py` and saved in `benchmark.json` (verified on 10-factory
 | `28` | `8.079 s` | `0.178 s` | `0.1987 s` | `7.555 s` |
 | `56` | `18.980 s` | `0.342 s` | `0.3198 s` | `13.956 s` |
 
-- **Modular test (`4 x 14`-sensor independent groups vs `1 x 56`-sensor joint run):** splitting into 4 machine twins cut discovery time from `17.555 s` to `8.427 s` while recovering `64` of `64` true links in both setups.
-- **Deployment pattern:** run discovery periodically offline per machine/subsystem (`twin per machine`), while `what-if` and `recommend` run interactively in real time.
+Measured on 4 CPU cores (`T=2,000` rows): one what-if stays fast (`0.122 s` at `N=14` to `0.320 s` at `N=56`), while recommend grows with sensors (`3.71 s` at `N=14` → `7.56 s` at `N=28` → `13.96 s` at `N=56`) because it searches across levers, and discovery is the expensive step (`2.34 s` at `N=14` → `8.08 s` at `N=28` → `18.98 s` at `N=56`). Splitting 56 sensors into 4 independent groups of 14 cut discovery time from `17.555 s` to `8.427 s` (a measured `2.08x` speedup) while finding `64` of `64` true links in both cases.
+Not solved: very large single systems; we would use one twin per machine/line.
 
 ## Potential impact and practical value
 
