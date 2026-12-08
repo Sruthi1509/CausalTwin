@@ -1361,66 +1361,6 @@ def main():
 
         render_callout("Takeaway: Only changes along a real cause-and-effect chain move failure risk.", kind="info")
 
-        # Secondary panel: Test the AI yourself
-        with st.expander("Test the AI yourself (Judge's challenge)"):
-            st.write("Pick any setting or symptom sensor, check both predictions, then press Run reality.")
-            ch_options = {
-                "Pump speed": "pump_speed",
-                "Machine load": "load",
-                "Bearing wear": "wear",
-                "Exhaust temperature (symptom)": "exhaust_temp",
-                "Noise level (symptom)": "noise_db",
-            }
-            ch1, ch2 = st.columns(2)
-            with ch1:
-                ch_label = st.selectbox("Setting or sensor", list(ch_options.keys()), key="ch_var_lbl")
-                ch_raw = ch_options[ch_label]
-            with ch2:
-                if ch_raw == "wear":
-                    ch_val = st.slider("Target bearing wear", 0.05, max(0.10, max_wear), min(0.10, max(0.10, max_wear)), step=0.05, key="ch_wear_val")
-                    ch_do = {"wear": ("set", float(ch_val))}
-                else:
-                    ch_pct = st.slider("Percent change (%)", -30, 30, 10, step=1, key="ch_pct")
-                    ch_do = {ch_raw: ("scale", 1.0 + ch_pct / 100.0)}
-
-            pred_twin_pts = twin.whatif(scenario_df, ch_do)["change"] * 100.0
-            pred_ml_pts = naive_whatif(naive_clf, scenario_df, ch_do) * 100.0
-            pc1, pc2 = st.columns(2)
-            pc1.metric("CausalTwin predicts", f"{pred_twin_pts:+.1f} points")
-            pc2.metric("Standard model predicts", f"{pred_ml_pts:+.1f} points")
-
-            if "challenge_history" not in st.session_state:
-                st.session_state["challenge_history"] = []
-
-            if st.button("Run reality", type="primary"):
-                with st.spinner("Running this action in the real simulator..."):
-                    true_pts = compute_truth_for_action(
-                        factory["sim_fn"], factory["test_seed"], scenario_len, ch_do, sit_do=sit_do
-                    ) * 100.0
-                entry = {
-                    "true_pts": true_pts,
-                    "twin_err": abs(pred_twin_pts - true_pts),
-                    "ml_err": abs(pred_ml_pts - true_pts),
-                }
-                st.session_state["challenge_last"] = entry
-                st.session_state["challenge_history"].append(entry)
-
-            if "challenge_last" in st.session_state:
-                clast = st.session_state["challenge_last"]
-                rc1, rc2, rc3 = st.columns(3)
-                rc1.metric("Reality (simulator)", f"{clast['true_pts']:+.1f} points")
-                rc2.metric("CausalTwin error", f"{clast['twin_err']:.1f} points")
-                rc3.metric("Standard model error", f"{clast['ml_err']:.1f} points")
-
-            hist = st.session_state["challenge_history"]
-            if hist:
-                avg_t = float(np.mean([h["twin_err"] for h in hist]))
-                avg_m = float(np.mean([h["ml_err"] for h in hist]))
-                render_callout(
-                    f"Challenge scoreboard ({len(hist)} run(s)): CausalTwin average error {avg_t:.2f} points vs. standard model {avg_m:.2f} points.",
-                    kind="good",
-                )
-
     # ------------------------------------------------------------------
     # PAGE 5: BEST FIX
     # ------------------------------------------------------------------
