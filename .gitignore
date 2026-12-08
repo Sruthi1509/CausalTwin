@@ -1,11 +1,18 @@
+# Local environments, datasets, backups, and Python caches
+.venv/
+venv/
 data/
 backups/
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.DS_Store
+.streamlit/secrets.toml
+
+# Keep precomputed JSON outputs tracked for immediate dashboard startup
 !confidence.json
 !benchmark.json
+!discovered_graph.json
 !perf.json
 !real_data.json
 !scalability.json
-
-

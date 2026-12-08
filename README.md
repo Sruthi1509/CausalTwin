@@ -21,8 +21,8 @@ CausalTwin learns a causal graph from time-ordered sensor telemetry, combines it
 
 - Automatically ignores symptom decoys (`exhaust_temp`, `noise_db`)
 - Fast forward counterfactual simulation (milliseconds per scenario)
-- Live random-factory generator ("Run the 30-second proof") proving the engine is not hardcoded
-- Judge's Challenge, Impact Calculator, and live streaming replay (`Watch it work`)
+- Live factory generator (**Run the 30-second test** with `Tested factories` and `Random factory` modes) proving the engine is not hardcoded
+- Safe **Apply this change** flow (<30% risk safety limit & higher-risk confirmation), **Impact calculator**, and **Live replay** streaming monitor
 - Precomputed 20-factory benchmark, scalability tests, and experimental CSV upload
 
 ## Technical implementation
@@ -46,8 +46,8 @@ Run `app.py` and step through the 8 product pages (slide/benchmark details are a
 - **Overview:** live failure risk card, compact **Tested factories** / **Random factory** 30-second test, 3 proof cards, and root-cause callout.
 - **Why trust it:** scoreboard, highlighted comparison table, and horizontal bar chart comparing Normal ML, CausalTwin, and reality.
 - **Cause map:** layered interactive map, knob-to-failure path highlighter, true-graph overlay, and consistency bars.
-- **Try a change:** live sliders + quick presets, risk-over-time chart, and **Judge's challenge** with running scoreboard.
-- **Best fix:** ranked smallest fixes, path consistency & ranges, copy-ready/downloadable report, and **Impact calculator** comparing CausalTwin vs. normal ML's top choice.
+- **Try a change:** live sliders + quick presets, risk-over-time chart, and safe **Apply this change** flow (blocks risk `>= 30%`, warns on higher-risk actions, and syncs applied scenario risk across the sidebar and `Live replay`).
+- **Best fix:** ranked smallest fixes with one-click **Apply in Try a change**, path consistency & ranges, copy-ready summary / downloadable report, and **Impact calculator** comparing CausalTwin vs. normal ML's top choice.
 - **Live replay:** streaming replay (`1,500` to `6,000` rows, `500` or `1,000` step size) with risk gauge, timeline chart, automatic >30% alert, and expandable event log.
 - **Under the hood:** custom factory builder, live training preview & plain-word equations, expandable 20-factory & scalability benchmark results, and experimental CSV upload.
 
@@ -142,8 +142,16 @@ By separating real root causes from downstream symptom alerts, operations and re
 
 ## How to run
 
+Precomputed JSON reports (`confidence.json`, `benchmark.json`, `scalability.json`, `perf.json`, `real_data.json`) are already included in the repository, so the dashboard starts directly:
+
 ```bash
 pip install -r requirements.txt
+streamlit run app.py
+```
+
+Optional — regenerate offline benchmarks and reference reports from scratch:
+
+```bash
 python confidence.py
 python benchmark.py
 python scalability.py
@@ -151,10 +159,9 @@ python perf_report.py
 python real_data/download_cmapss.py
 python real_data/real_data_report.py
 python generate_submission_answers.py
-streamlit run app.py
 ```
 
-Or run the full pipeline and launch the dashboard with:
+Or run the core precomputations and launch the dashboard with:
 
 ```bash
 bash run_all.sh
@@ -164,6 +171,7 @@ bash run_all.sh
 
 ```text
 .
+├── .gitignore                      # Ignores .venv/, data/, backups/, caches; keeps *.json reports
 ├── .streamlit/config.toml          # Light UI + dark navy sidebar theme
 ├── simulator.py                    # Factory-line simulator with known causal truth
 ├── factory.py                      # Jittered random factory generator + safety test
@@ -183,15 +191,7 @@ bash run_all.sh
 ├── docs/SUBMISSION_ANSWERS.md      # Copy-ready model, timing, data & limit answers
 ├── explore_real_data.py            # Read-only public dataset evaluation script
 ├── explore_report.md               # Causal Chambers & RCAEval exploration report
-├── requirements.txt                # Pinned Python dependencies
+├── requirements.txt                # Pinned Python dependencies (tested on Python 3.14.7)
 ├── DEMO_SCRIPT.md                  # 3-minute live demo script
 └── README.md                       # Project documentation
 ```
-
-## Screenshots
-
-![The Proof Tab](docs/proof.png)
-
-![Causal Graph Tab](docs/graph.png)
-
-![Recommendation Tab](docs/recommendation.png)
