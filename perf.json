@@ -1,0 +1,170 @@
+{
+  "hardware": {
+    "cpu_model": "Intel(R) Core(TM) i3-7020U CPU @ 2.30GHz",
+    "cpu_cores": 4,
+    "ram_gb": 11.59,
+    "gpu": "none used",
+    "os": "Linux-7.2.8-1-cachyos-x86_64-with-glibc2.44",
+    "python": "3.14.7",
+    "libraries": {
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.9.1",
+      "statsmodels": "0.15.0",
+      "tigramite": "5.2.10.1",
+      "networkx": "3.7",
+      "plotly": "7.2.0",
+      "streamlit": "1.68.0"
+    }
+  },
+  "stages": {
+    "simulate_train": {
+      "median_s": 0.1088,
+      "p95_s": 0.125,
+      "min_s": 0.101,
+      "max_s": 0.1317
+    },
+    "discovery_pcmci": {
+      "median_s": 3.8135,
+      "p95_s": 3.8892,
+      "min_s": 3.7469,
+      "max_s": 3.8961
+    },
+    "equation_learner": {
+      "median_s": 0.02,
+      "p95_s": 0.033,
+      "min_s": 0.0189,
+      "max_s": 0.0421
+    },
+    "failure_risk_model": {
+      "median_s": 0.2678,
+      "p95_s": 0.3556,
+      "min_s": 0.2378,
+      "max_s": 0.4101
+    },
+    "full_twin_fit": {
+      "median_s": 4.164,
+      "p95_s": 4.2189,
+      "min_s": 4.1017,
+      "max_s": 4.2297
+    },
+    "standard_ml_fit": {
+      "median_s": 3.2858,
+      "p95_s": 3.3017,
+      "min_s": 3.2548,
+      "max_s": 3.3063
+    },
+    "one_risk_update": {
+      "median_s": 0.0242,
+      "p95_s": 0.0292,
+      "min_s": 0.0217,
+      "max_s": 0.0293
+    },
+    "one_whatif": {
+      "median_s": 0.0464,
+      "p95_s": 0.0497,
+      "min_s": 0.0433,
+      "max_s": 0.0498
+    },
+    "standard_ml_whatif": {
+      "median_s": 0.009,
+      "p95_s": 0.0097,
+      "min_s": 0.008,
+      "max_s": 0.0097
+    },
+    "recommend": {
+      "median_s": 1.7772,
+      "p95_s": 1.8915,
+      "min_s": 1.7546,
+      "max_s": 1.973
+    },
+    "end_to_end": {
+      "median_s": 6.0503,
+      "p95_s": 6.205,
+      "min_s": 5.9742,
+      "max_s": 6.2597
+    },
+    "confidence_20_windows": {
+      "median_s": 115.63,
+      "p95_s": 115.63,
+      "runs": 1
+    }
+  },
+  "components_table": [
+    {
+      "component": "Cause discovery",
+      "method": "PCMCI+ with partial-correlation tests (wave detrending)",
+      "library": "tigramite 5.2.10.1",
+      "what_it_learns": "Oriented cause-and-effect links and lags across sensors",
+      "training_data_size": "6,000 rows x 14 cols",
+      "training_time_s": 3.8135,
+      "inference_time_s": 0.0
+    },
+    {
+      "component": "Equation learner",
+      "method": "Cycle breaking + linear regression per non-exogenous sensor",
+      "library": "scikit-learn 1.9.1, networkx 3.7",
+      "what_it_learns": "7 sensor equations (21 weights/intercepts)",
+      "training_data_size": "6,000 rows x 13 sensors",
+      "training_time_s": 0.02,
+      "inference_time_s": 0.0464
+    },
+    {
+      "component": "Failure-risk model",
+      "method": "Backward-elimination Logit (p < 0.01) + logistic regression",
+      "library": "statsmodels 0.15.0, scikit-learn 1.9.1",
+      "what_it_learns": "Direct failure causes (motor_temp, vibration) and 3 weights",
+      "training_data_size": "6,000 rows x 13 sensors",
+      "training_time_s": 0.2678,
+      "inference_time_s": 0.0242
+    },
+    {
+      "component": "Standard prediction model baseline",
+      "method": "Gradient boosted decision trees",
+      "library": "scikit-learn 1.9.1",
+      "what_it_learns": "100 trees (1424 decision nodes) on raw correlations",
+      "training_data_size": "6,000 rows x 13 sensors",
+      "training_time_s": 3.2858,
+      "inference_time_s": 0.009
+    },
+    {
+      "component": "Recommender",
+      "method": "Grid search over knob changes on learned equations",
+      "library": "numpy 2.5.5",
+      "what_it_learns": "No training (evaluates 75 candidate interventions live)",
+      "training_data_size": "Uses last 1,000 rows at query time",
+      "training_time_s": 0.0,
+      "inference_time_s": 1.7772
+    },
+    {
+      "component": "Confidence",
+      "method": "20 resampled contiguous windows (L=3,500 rows)",
+      "library": "confidence.py (PCMCI+ + Logit + CausalTwin)",
+      "what_it_learns": "Link consistency scores and 5th-95th percentile effect ranges",
+      "training_data_size": "20 windows x 3,500 rows",
+      "training_time_s": 115.63,
+      "inference_time_s": 0.0
+    }
+  ],
+  "resources": {
+    "tracemalloc_peak_mb": 4.8,
+    "process_max_rss_mb": 331.0,
+    "saved_twin_bytes": 1457,
+    "saved_standard_ml_bytes": 131995,
+    "twin_total_parameters": 24,
+    "standard_ml_trees": 100,
+    "standard_ml_total_nodes": 1424
+  },
+  "reproducibility": {
+    "train_seed": 1,
+    "test_seed": 2,
+    "window": 1000,
+    "commands": [
+      "python confidence.py",
+      "python benchmark.py",
+      "python scalability.py",
+      "python perf_report.py",
+      "streamlit run app.py"
+    ]
+  }
+}
