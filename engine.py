@@ -214,7 +214,7 @@ class CausalTwin:
                     rel_drop = (baseline - new_risk) / baseline if baseline > 0 else 0.0
                     pct_change = abs(val - cur_wear) / max(cur_wear, 1e-12)
                     desc = f"Lower wear from {cur_wear:.2f} to {val:.2f} (-{pct_change * 100:.0f}%)"
-                    candidates.append((pct_change, rel_drop, new_risk, desc))
+                    candidates.append((pct_change, rel_drop, new_risk, desc, {"wear": ("set", val)}))
             else:
                 factors = np.round(np.arange(0.70, 1.301, 0.02), 2)
                 candidates = []
@@ -227,19 +227,19 @@ class CausalTwin:
                         desc = f"Raise {lever} by {(f - 1.0) * 100:.0f}%"
                     else:
                         desc = f"Lower {lever} by {(1.0 - f) * 100:.0f}%"
-                    candidates.append((pct_change, rel_drop, new_risk, desc))
+                    candidates.append((pct_change, rel_drop, new_risk, desc, {lever: ("scale", f)}))
 
             # Prefer smallest knob change among candidates meeting target_drop
             hitting = [c for c in candidates if c[1] >= target_drop]
             if hitting:
-                pct_change, rel_drop, new_risk, desc = min(hitting, key=lambda c: (c[0], -c[1]))
+                pct_change, rel_drop, new_risk, desc, action = min(hitting, key=lambda c: (c[0], -c[1]))
                 reached = True
                 sentence = (
                     f"{desc}: risk {baseline * 100:.1f}% -> {new_risk * 100:.1f}% "
                     f"({-rel_drop * 100:+.0f}%)"
                 )
             else:
-                pct_change, rel_drop, new_risk, desc = max(candidates, key=lambda c: c[1])
+                pct_change, rel_drop, new_risk, desc, action = max(candidates, key=lambda c: c[1])
                 reached = False
                 sentence = (
                     f"{desc}: risk {baseline * 100:.1f}% -> {new_risk * 100:.1f}% "
@@ -248,6 +248,7 @@ class CausalTwin:
 
             items.append({
                 "lever": lever,
+                "do": action,
                 "change_description": desc,
                 "baseline_risk": baseline,
                 "new_risk": new_risk,
@@ -273,6 +274,7 @@ class CausalTwin:
             )
             items.append({
                 "lever": decoy,
+                "do": {decoy: ("scale", 0.90)},
                 "change_description": desc,
                 "baseline_risk": baseline,
                 "new_risk": new_risk,
@@ -352,4 +354,3 @@ if __name__ == "__main__":
 
     total_time = time.perf_counter() - t_start
     print(f"\nRuntime: fit={t_fit:.2f}s, table={t_table:.2f}s, recommend={t_rec:.2f}s, total={total_time:.2f}s")
-

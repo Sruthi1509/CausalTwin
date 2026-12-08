@@ -45,12 +45,12 @@ def resolve_selected_page(pages):
 
 
 def render_header_and_nav(pages, single_row=False):
-    """Render the navy header band with wordmark, guided-tour trigger, and pill nav."""
+    """Render the navy header band with wordmark and pill navigation."""
     resolve_selected_page(pages)
 
     with st.container(key="top_header_band"):
         if single_row:
-            c_left, c_mid, c_right = st.columns([1.15, 7.8, 1.05], vertical_alignment="center")
+            c_left, c_mid = st.columns([1.15, 8.85], vertical_alignment="center")
             with c_left:
                 st.markdown(
                     '<div style="font-size:25px;font-weight:700;color:#FFFFFF;line-height:1.1;white-space:nowrap;">CausalTwin</div>',
@@ -63,14 +63,8 @@ def render_header_and_nav(pages, single_row=False):
                     key="page",
                     label_visibility="collapsed",
                 )
-            with c_right:
-                if st.button("2-minute tour", key="header_tour_btn"):
-                    st.session_state["tour_active"] = True
-                    st.session_state["tour_step"] = 0
-                    st.session_state["pending_page"] = TOUR_STEPS[0][0]
-                    st.rerun()
         else:
-            c_left, c_right = st.columns([3.5, 1.15], vertical_alignment="center")
+            c_left = st.container()
             with c_left:
                 st.markdown(
                     '<div style="font-size:28px;font-weight:700;color:#FFFFFF;line-height:1.15;">CausalTwin</div>'
@@ -79,13 +73,6 @@ def render_header_and_nav(pages, single_row=False):
                     "</div>",
                     unsafe_allow_html=True,
                 )
-            with c_right:
-                if st.button("2-minute tour", key="header_tour_btn"):
-                    st.session_state["tour_active"] = True
-                    st.session_state["tour_step"] = 0
-                    st.session_state["pending_page"] = TOUR_STEPS[0][0]
-                    st.rerun()
-
             st.markdown('<div style="height:8px;"></div>', unsafe_allow_html=True)
             selected_page = st.pills(
                 "Navigation",

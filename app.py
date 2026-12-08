@@ -676,6 +676,28 @@ def main():
     naive_clf = factory["naive_clf"]
     conf_data = factory.get("ranges") or {}
 
+    # Landing and Overview use the same default worn-machine view. Prime its
+    # shared analysis before drawing navigation so a page switch is painted as
+    # one complete view instead of showing the header before the content.
+    default_label = "Worn machine"
+    default_len, default_do = 6000, None
+    default_sit_cache = factory.setdefault("situation_df_cache", {})
+    if default_label not in default_sit_cache:
+        default_sit_cache[default_label] = factory["test"].iloc[:default_len]
+    default_df = default_sit_cache[default_label]
+    default_key = (default_label, default_len, repr(default_do))
+    default_proof_cache = factory.setdefault("proof_eval_cache", {})
+    default_diag_cache = factory.setdefault("diagnose_cache", {})
+    if default_key not in default_proof_cache or default_key not in default_diag_cache:
+        with st.spinner("Preparing the factory view..."):
+            if default_key not in default_proof_cache:
+                default_proof_cache[default_key] = evaluate_factory_proof(
+                    factory, default_df, situation_label=default_label,
+                    scenario_len=default_len, sit_do=default_do
+                )
+            if default_key not in default_diag_cache:
+                default_diag_cache[default_key] = diagnose(twin, factory["train"], default_df)
+
     if current_page == "Landing":
         with st.container(key="landing_full_banner"):
             selected_page = render_header_and_nav(PAGES, single_row=True)
@@ -1172,7 +1194,7 @@ def main():
             "Machine load": "load",
             "Bearing wear": "wear",
         }
-        c_sel, c_tog = st.columns([1.4, 1.4])
+        c_sel = st.columns([1.4])[0]
         with c_sel:
             chosen_label = st.selectbox(
                 "Trace a control knob to failure",
@@ -1181,15 +1203,9 @@ def main():
                 help=tip("causal_chain"),
             )
             highlight_raw = knob_map[chosen_label]
-        with c_tog:
-            show_true = st.toggle(
-                "Compare with the true hidden map",
-                value=False,
-                help="Overlays any true links missing from CausalTwin in dashed red.",
-            )
 
         fig_map, missing_true, highlighted_paths = build_cause_map_figure(
-            twin, conf_data, show_true_overlay=show_true, highlight_knob=highlight_raw, detailed=bool(conf_data)
+            twin, conf_data, show_true_overlay=False, highlight_knob=highlight_raw, detailed=bool(conf_data)
         )
 
         g_col, side_col = st.columns([2.7, 1.1])
@@ -1211,18 +1227,6 @@ def main():
                     f"From data alone: {lb['data_alone']}<br>"
                     f"From failure-cause step: {lb['failure_step']}<br>"
                     f"From expert knowledge: {lb['expert']}"
-                    "</div>",
-                    unsafe_allow_html=True,
-                )
-
-            with st.container(border=True, key="cause_map_legend_card"):
-                st.markdown("**Map legend**")
-                st.markdown(
-                    f'<div style="font-size:13px;color:{PALETTE["text"]};line-height:1.7;">'
-                    f'<span style="color:{PALETTE["knob"]};font-weight:700;">&#9679;</span> Control knobs<br>'
-                    f'<span style="color:{PALETTE["danger"]};font-weight:700;">&#9679;</span> Failure outcome<br>'
-                    f'<span style="color:{PALETTE["symptom"]};font-weight:700;">&#9679;</span> Symptom / internal sensors<br>'
-                    f'<span style="color:{PALETTE["unused"]};font-weight:700;">&#9679;</span> Unused sensors'
                     "</div>",
                     unsafe_allow_html=True,
                 )
@@ -1284,6 +1288,14 @@ def main():
             st.session_state["sim_wear"] = max_wear
             st.session_state["sim_exhaust"] = 0
             st.session_state["sim_noise"] = 0
+
+        applied_recommendation = st.session_state.get("applied_recommendation")
+        if applied_recommendation:
+            render_callout(
+                f"Applied in the digital twin: {applied_recommendation}. "
+                "The historical dataset is unchanged; the chart below shows the simulated result.",
+                kind="good",
+            )
 
         def _apply_preset(pump=0, load=0, wear=None, exhaust=0, noise=0):
             st.session_state["sim_pump"] = pump
@@ -1502,6 +1514,26 @@ def main():
                     st.markdown(f"### {friendly_desc}")
                     st.write(f"Failure risk: **{b_pct:.1f}% -> {n_pct:.1f}%** (**-{drop_pct:.0f}%** relative drop)")
                     st.write(f"Chain of cause and effect: {chain_txt}.")
+                    if st.button("Apply in Try a change", key=f"apply_recommendation_{idx}", width="stretch"):
+                        action = item.get("do")
+                        if action:
+                            st.session_state["sim_pump"] = 0
+                            st.session_state["sim_load"] = 0
+                            st.session_state["sim_wear"] = float(scenario_df["wear"].iloc[-1000:].mean())
+                            st.session_state["sim_exhaust"] = 0
+                            st.session_state["sim_noise"] = 0
+                            for raw, (mode, value) in action.items():
+                                if raw == "pump_speed" and mode == "scale":
+                                    st.session_state["sim_pump"] = round((value - 1.0) * 100)
+                                elif raw == "load" and mode == "scale":
+                                    st.session_state["sim_load"] = round((value - 1.0) * 100)
+                                elif raw == "wear" and mode == "set":
+                                    st.session_state["sim_wear"] = float(value)
+                            st.session_state["sim_scenario"] = situation_label
+                            st.session_state["sim_factory"] = factory["name"]
+                            st.session_state["applied_recommendation"] = friendly_desc
+                            st.session_state["pending_page"] = "Try a change"
+                            st.rerun()
                     if not item.get("reached_target", True):
                         st.caption(f"Target {target_pct}% was not reached within slider limits; showing strongest available fix.")
                 with cr:
