@@ -4,15 +4,6 @@ import streamlit as st
 from ui.theme import PALETTE
 from ui.terms import info_icon, TOOLTIPS
 
-TOUR_STEPS = [
-    ("Overview", "Look at the live failure risk and run the 30-second test to see CausalTwin learn a new factory from scratch."),
-    ("Why trust it", "Compare the standard prediction model against CausalTwin and reality across six real and misleading changes."),
-    ("Cause map", "Follow the cause-and-effect map from blue control knobs to failure, and select a knob to trace its chain."),
-    ("Try a change", "Test real knobs versus warning-sign sensors with the sliders, or challenge the AI against reality."),
-    ("Best fix", "Review the smallest fixes ranked for your risk goal, plus expected savings and a downloadable report."),
-    ("Live replay", "Step through arriving sensor data to watch CausalTwin alert above 30% risk and suggest fixes."),
-]
-
 _SVGS = {
     "info": '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
     "good": '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
@@ -84,38 +75,6 @@ def render_header_and_nav(pages, single_row=False):
             selected_page = pages[0]
 
     return selected_page
-
-
-def render_coach_bar():
-    """Display guided 6-step coach bar when tour_active is True."""
-    if not st.session_state.get("tour_active"):
-        return
-    idx = int(st.session_state.get("tour_step", 0))
-    idx = max(0, min(idx, len(TOUR_STEPS) - 1))
-    page_name, tip_text = TOUR_STEPS[idx]
-
-    st.markdown(
-        f'<div class="ct-coach">'
-        f'<div style="font-size:13px;font-weight:600;color:{PALETTE["knob"]};">'
-        f"Guided tour: Step {idx + 1} of {len(TOUR_STEPS)} — {html.escape(page_name)}</div>"
-        f'<div style="font-size:14px;color:{PALETTE["text"]};margin-top:2px;">{html.escape(tip_text)}</div>'
-        "</div>",
-        unsafe_allow_html=True,
-    )
-    b1, b2, b3, _ = st.columns([0.8, 0.8, 0.8, 5.0])
-    if b1.button("Back", key="tour_back", disabled=idx == 0, width="stretch"):
-        new_idx = idx - 1
-        st.session_state["tour_step"] = new_idx
-        st.session_state["pending_page"] = TOUR_STEPS[new_idx][0]
-        st.rerun()
-    if b2.button("Next", key="tour_next", disabled=idx == len(TOUR_STEPS) - 1, type="primary", width="stretch"):
-        new_idx = idx + 1
-        st.session_state["tour_step"] = new_idx
-        st.session_state["pending_page"] = TOUR_STEPS[new_idx][0]
-        st.rerun()
-    if b3.button("Exit", key="tour_exit", width="stretch"):
-        st.session_state["tour_active"] = False
-        st.rerun()
 
 
 def render_page_intro(title, purpose, how_to_read):

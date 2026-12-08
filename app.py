@@ -18,11 +18,9 @@ from confidence import effect_intervals
 from ui.theme import PALETTE, inject_css, apply_chart_theme
 from ui.terms import SENSOR_LABELS, TOOLTIPS, label_of, humanize_paths, info_icon
 from ui.components import (
-    TOUR_STEPS,
     render_header_and_nav,
     resolve_selected_page,
     render_chip_html,
-    render_coach_bar,
     render_page_intro,
     render_kpi_card,
     render_callout,
@@ -789,7 +787,6 @@ def main():
                 st.markdown("")
                 render_sidebar_risk_card(current_risk, situation_label)
 
-    render_coach_bar()
     # Navigation reruns the Streamlit script. Reuse the expensive six-action
     # proof for the same factory and situation so switching pages feels instant.
     proof_cache = factory.setdefault("proof_eval_cache", {})
@@ -989,7 +986,7 @@ def main():
                             label_visibility="collapsed",
                         )
 
-                b_run, b_tour, _ = st.columns([1.35, 1.15, 0.7])
+                b_run, _ = st.columns([1.35, 0.7])
                 if b_run.button("Run the 30-second test", type="primary", help=tip("factory_seed"), width="stretch"):
                     if test_source == "Tested factories" and chosen_tested is not None:
                         new_seed = int(chosen_tested)
@@ -1004,12 +1001,6 @@ def main():
                         st.session_state["proof_30s"] = {"seed": new_seed, "log": rlog, "eval": nev}
                         st.session_state["lab_log"] = rlog
                     st.rerun()
-                if b_tour.button("Take the 2-minute tour", width="stretch"):
-                    st.session_state["tour_active"] = True
-                    st.session_state["tour_step"] = 0
-                    st.session_state["pending_page"] = TOUR_STEPS[0][0]
-                    st.rerun()
-
                 st.caption("Benchmark and hold-out results are available in Under the hood.")
 
         # Keep the evidence row focused: the full test table lives on Why trust it.
