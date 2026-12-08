@@ -40,9 +40,8 @@ def inject_css():
         }}
 
         .block-container {{
-            max-width: 1120px;
-            padding-top: 1.25rem;
-            padding-bottom: 3rem;
+            max-width: 1520px;
+            padding: 1.1rem 2.25rem 3rem 2.25rem;
         }}
 
         h1, h2, h3, h4 {{
@@ -103,80 +102,332 @@ def inject_css():
             opacity: 0.45 !important;
             color: #CBD5E1 !important;
         }}
-
-        /* Top navy header band styled via st.container(key="top_header_band") */
-        .st-key-top_header_band {{
-            background-color: {PALETTE["navy"]} !important;
-            border-radius: 10px !important;
-            padding: 18px 22px 14px 22px !important;
-            margin-bottom: 18px !important;
-            border: 1px solid {PALETTE["navy_border"]} !important;
-        }}
-        .st-key-top_header_band p,
-        .st-key-top_header_band span,
-        .st-key-top_header_band label {{
-            color: #F8FAFC;
-        }}
-        /* Segmented switch & pill nav inside the dark-navy top band */
-        .st-key-top_header_band [data-baseweb="button-group"] button,
-        .st-key-top_header_band [data-testid="stPills"] button,
-        .st-key-top_header_band [data-testid="stSegmentedControl"] button {{
-            background-color: transparent !important;
-            color: #E2E8F0 !important;
-            border: 1px solid #355C82 !important;
-            border-radius: 8px !important;
-            font-size: 14px !important;
-            font-weight: 500 !important;
-        }}
-        .st-key-top_header_band [data-baseweb="button-group"] button:hover,
-        .st-key-top_header_band [data-testid="stPills"] button:hover,
-        .st-key-top_header_band [data-testid="stSegmentedControl"] button:hover {{
-            background-color: {PALETTE["navy_soft"]} !important;
-            color: #FFFFFF !important;
-            border-color: #93C5FD !important;
-        }}
-        .st-key-top_header_band [data-baseweb="button-group"] button[aria-checked="true"],
-        .st-key-top_header_band [data-baseweb="button-group"] button[aria-pressed="true"],
-        .st-key-top_header_band [data-testid="stPills"] button[aria-selected="true"],
-        .st-key-top_header_band [data-testid="stPills"] button[kind="pillsActive"],
-        .st-key-top_header_band [data-testid="stSegmentedControl"] button[aria-checked="true"] {{
-            background-color: #FFFFFF !important;
-            color: {PALETTE["navy"]} !important;
-            border-color: #FFFFFF !important;
-            font-weight: 600 !important;
+        section[data-testid="stSidebar"] [data-testid="stTooltipHoverTarget"] svg,
+        section[data-testid="stSidebar"] [data-testid="stRadio"] p,
+        section[data-testid="stSidebar"] [data-testid="stRadio"] span,
+        section[data-testid="stSidebar"] [data-testid="stRadio"] label {{
+            color: #F8FAFC !important;
         }}
 
-        /* Main-area button hierarchy */
-        [data-testid="stMainBlockContainer"] .stButton > button[kind="primary"] {{
+        /* Main-area button hierarchy & accessible widget contrast */
+        [data-testid="stMainBlockContainer"] .stButton > button[kind="primary"],
+        [data-testid="stMainBlockContainer"] button[data-testid="stBaseButton-primary"] {{
             background-color: {PALETTE["knob"]} !important;
             color: #FFFFFF !important;
             border: 1px solid {PALETTE["knob"]} !important;
             border-radius: 8px !important;
             font-weight: 600 !important;
         }}
-        [data-testid="stMainBlockContainer"] .stButton > button[kind="primary"]:hover {{
+        [data-testid="stMainBlockContainer"] button[data-testid="stBaseButton-primary"] * {{
+            color: #FFFFFF !important;
+        }}
+        [data-testid="stMainBlockContainer"] .stButton > button[kind="primary"]:hover,
+        [data-testid="stMainBlockContainer"] button[data-testid="stBaseButton-primary"]:hover {{
             background-color: #16568E !important;
             border-color: #16568E !important;
         }}
-        [data-testid="stMainBlockContainer"] .stButton > button[kind="secondary"] {{
+        [data-testid="stMainBlockContainer"] .stButton > button[kind="secondary"],
+        [data-testid="stMainBlockContainer"] button[data-testid="stBaseButton-secondary"],
+        [data-testid="stMainBlockContainer"] .stDownloadButton > button {{
             background-color: {PALETTE["surface"]} !important;
             color: {PALETTE["knob"]} !important;
             border: 1px solid {PALETTE["knob"]} !important;
             border-radius: 8px !important;
             font-weight: 500 !important;
         }}
-        [data-testid="stMainBlockContainer"] .stButton > button[kind="secondary"]:hover {{
+        [data-testid="stMainBlockContainer"] button[data-testid="stBaseButton-secondary"] *,
+        [data-testid="stMainBlockContainer"] .stDownloadButton > button * {{
+            color: {PALETTE["knob"]} !important;
+        }}
+        [data-testid="stMainBlockContainer"] .stButton > button[kind="secondary"]:hover,
+        [data-testid="stMainBlockContainer"] button[data-testid="stBaseButton-secondary"]:hover,
+        [data-testid="stMainBlockContainer"] .stDownloadButton > button:hover {{
             background-color: {PALETTE["tint_knob"]} !important;
+            color: #0F2A43 !important;
+        }}
+        [data-testid="stMainBlockContainer"] [data-testid="stButtonGroup"] button[data-variant="pills"],
+        [data-testid="stMainBlockContainer"] [data-testid="stButtonGroup"] button[data-variant="segmented_control"],
+        [data-testid="stMainBlockContainer"] button[data-testid="stBaseButton-pills"],
+        [data-testid="stMainBlockContainer"] button[data-testid="stBaseButton-segmented_control"] {{
+            background-color: #FFFFFF !important;
+            color: #101828 !important;
+            border: 1px solid #CBD5E1 !important;
+            border-radius: 8px !important;
+        }}
+        [data-testid="stMainBlockContainer"] [data-testid="stButtonGroup"] button[data-variant="pills"] *,
+        [data-testid="stMainBlockContainer"] [data-testid="stButtonGroup"] button[data-variant="segmented_control"] *,
+        [data-testid="stMainBlockContainer"] button[data-testid="stBaseButton-pills"] *,
+        [data-testid="stMainBlockContainer"] button[data-testid="stBaseButton-segmented_control"] * {{
+            color: #101828 !important;
+        }}
+        [data-testid="stMainBlockContainer"] [data-testid="stButtonGroup"] button[data-selected="true"],
+        [data-testid="stMainBlockContainer"] [data-testid="stButtonGroup"] button[data-selected],
+        [data-testid="stMainBlockContainer"] [data-testid="stButtonGroup"] button[aria-checked="true"],
+        [data-testid="stMainBlockContainer"] [data-testid="stButtonGroup"] button[aria-pressed="true"],
+        [data-testid="stMainBlockContainer"] button[data-testid="stBaseButton-pillsActive"],
+        [data-testid="stMainBlockContainer"] button[data-testid="stBaseButton-segmented_controlActive"] {{
+            background-color: {PALETTE["knob"]} !important;
+            color: #FFFFFF !important;
+            border: 1px solid {PALETTE["knob"]} !important;
+            font-weight: 600 !important;
+        }}
+        [data-testid="stMainBlockContainer"] [data-testid="stButtonGroup"] button[data-selected="true"] *,
+        [data-testid="stMainBlockContainer"] [data-testid="stButtonGroup"] button[data-selected] *,
+        [data-testid="stMainBlockContainer"] [data-testid="stButtonGroup"] button[aria-checked="true"] *,
+        [data-testid="stMainBlockContainer"] [data-testid="stButtonGroup"] button[aria-pressed="true"] *,
+        [data-testid="stMainBlockContainer"] button[data-testid="stBaseButton-pillsActive"] *,
+        [data-testid="stMainBlockContainer"] button[data-testid="stBaseButton-segmented_controlActive"] * {{
+            color: #FFFFFF !important;
+        }}
+
+        /* Top navy header band overrides AFTER main-container rules (stButtonGroup in Streamlit 1.68) */
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band {{
+            background-color: {PALETTE["navy"]} !important;
+            border-radius: 10px !important;
+            padding: 16px 24px 12px 24px !important;
+            margin-bottom: 18px !important;
+            border: 1px solid {PALETTE["navy_border"]} !important;
+        }}
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child {{
+            display: flex !important;
+            justify-content: flex-end !important;
+            align-items: center !important;
+        }}
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] {{
+            display: flex !important;
+            justify-content: center !important;
+        }}
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] > div {{
+            background-color: rgba(255, 255, 255, 0.06) !important;
+            border: 1px solid rgba(255, 255, 255, 0.18) !important;
+            border-radius: 999px !important;
+            padding: 4px 6px !important;
+            gap: 3px !important;
+            width: fit-content !important;
+        }}
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] button {{
+            background-color: transparent !important;
+            color: #E6EEF8 !important;
+            border: 1px solid transparent !important;
+            border-radius: 999px !important;
+            font-size: 13px !important;
+            font-weight: 500 !important;
+            padding: 4px 10px !important;
+            min-height: 30px !important;
+            white-space: nowrap !important;
+        }}
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band button[data-testid="stBaseButton-secondary"],
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band .stButton > button {{
+            background-color: rgba(255, 255, 255, 0.08) !important;
+            color: #E6EEF8 !important;
+            border: 1px solid rgba(255, 255, 255, 0.28) !important;
+            border-radius: 999px !important;
+            font-size: 13px !important;
+            font-weight: 500 !important;
+            padding: 5px 14px !important;
+            min-height: 32px !important;
+            white-space: nowrap !important;
+        }}
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] button *,
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band button[data-testid="stBaseButton-secondary"] *,
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band .stButton > button * {{
+            color: #E6EEF8 !important;
+        }}
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] button:hover,
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] button[data-hovered],
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band button[data-testid="stBaseButton-secondary"]:hover,
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band .stButton > button:hover {{
+            background-color: rgba(255, 255, 255, 0.16) !important;
+            color: #FFFFFF !important;
+            border-color: rgba(255, 255, 255, 0.5) !important;
+        }}
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] button:hover *,
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] button[data-hovered] *,
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band button[data-testid="stBaseButton-secondary"]:hover *,
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band .stButton > button:hover * {{
+            color: #FFFFFF !important;
+        }}
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] button[data-selected="true"],
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] button[data-selected],
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] button[aria-checked="true"],
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] button[aria-pressed="true"],
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] button[aria-selected="true"] {{
+            background-color: #FFFFFF !important;
+            color: #0F2A43 !important;
+            border: 1px solid #FFFFFF !important;
+            font-weight: 600 !important;
+        }}
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] button[data-selected="true"] *,
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] button[data-selected] *,
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] button[aria-checked="true"] *,
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] button[aria-pressed="true"] *,
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band [data-testid="stButtonGroup"] button[aria-selected="true"] * {{
+            color: #0F2A43 !important;
+            font-weight: 600 !important;
+        }}
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band button:focus-visible,
+        [data-testid="stMainBlockContainer"] .st-key-top_header_band button[data-focus-visible] {{
+            outline: 2px solid #8EC1F0 !important;
+            outline-offset: 2px !important;
+        }}
+
+        /* Suppress flex-gap height on hidden <style>-only Markdown blocks */
+        [data-testid="stElementContainer"]:has(style):not(:has(div.ct-hero, div.ct-card, div.ct-kpi-card, div.ct-callout, div.ct-info-card, div.ct-sidebar-risk, div.ct-coach, svg, button, input)) {{
+            display: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }}
+
+        /* Full-bleed seamless navy banner (header + hero combined on Landing) */
+        [data-testid="stMainBlockContainer"] .st-key-landing_full_banner {{
+            background-color: {PALETTE["navy"]} !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+            margin: 0 !important;
+            padding: 18px 56px 42px 56px !important;
+            border-radius: 0 !important;
+            border: none !important;
+            border-bottom: 1px solid {PALETTE["navy_border"]} !important;
+        }}
+        [data-testid="stMainBlockContainer"] .st-key-landing_body_wrap {{
+            width: 100% !important;
+            box-sizing: border-box !important;
+            padding: 36px 56px 48px 56px !important;
+            margin: 0 !important;
+            border: none !important;
+            background: transparent !important;
+        }}
+        [data-testid="stMainBlockContainer"] .st-key-landing_full_banner .st-key-top_header_band {{
+            background-color: transparent !important;
+            border: none !important;
+            padding: 0 0 22px 0 !important;
+            margin-bottom: 0 !important;
+            border-radius: 0 !important;
+        }}
+        [data-testid="stMainBlockContainer"] .st-key-landing_full_banner .stButton > button[kind="primary"],
+        [data-testid="stMainBlockContainer"] .st-key-landing_full_banner button[data-testid="stBaseButton-primary"] {{
+            background-color: {PALETTE["knob"]} !important;
+            color: #FFFFFF !important;
+            border: 1px solid #4A90D9 !important;
+            border-radius: 999px !important;
+            padding: 10px 26px !important;
+            font-size: 15px !important;
+            font-weight: 600 !important;
+        }}
+        [data-testid="stMainBlockContainer"] .st-key-landing_full_banner .stButton > button[kind="primary"] *,
+        [data-testid="stMainBlockContainer"] .st-key-landing_full_banner button[data-testid="stBaseButton-primary"] * {{
+            color: #FFFFFF !important;
+        }}
+        [data-testid="stMainBlockContainer"] .st-key-landing_full_banner .stButton > button[kind="primary"]:hover {{
+            background-color: #2580D0 !important;
+            border-color: #8EC1F0 !important;
+        }}
+        .st-key-landing_gauge_card {{
+            background-color: {PALETTE["surface"]} !important;
+            border: 1px solid {PALETTE["border"]} !important;
+            border-radius: 10px !important;
+            padding: 20px 22px !important;
+            box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04) !important;
+            height: 100% !important;
+        }}
+        [data-testid="stHorizontalBlock"]:has(.st-key-landing_gauge_card) {{
+            align-items: stretch !important;
+        }}
+        [data-testid="stHorizontalBlock"]:has(.ct-kpi-card) {{
+            align-items: stretch !important;
+        }}
+        [data-testid="stHorizontalBlock"]:has(.ct-kpi-card) > [data-testid="stColumn"] {{
+            display: flex !important;
+            flex-direction: column !important;
+        }}
+        [data-testid="stHorizontalBlock"]:has(.ct-kpi-card) [data-testid="stElementContainer"]:has(.ct-kpi-card),
+        [data-testid="stHorizontalBlock"]:has(.ct-kpi-card) .stMarkdown:has(.ct-kpi-card),
+        [data-testid="stHorizontalBlock"]:has(.ct-kpi-card) .ct-kpi-card {{
+            height: 100% !important;
+            flex: 1 1 auto !important;
+        }}
+        .ct-kpi-top {{
+            min-height: 46px !important;
+        }}
+        .ct-kpi-value {{
+            white-space: nowrap !important;
+        }}
+        [data-testid="stMainBlockContainer"] [data-testid="stPopover"] > button {{
+            background-color: #FFFFFF !important;
+            color: #101828 !important;
+            border: 1px solid #CBD5E1 !important;
+            border-radius: 8px !important;
+        }}
+        [data-testid="stMainBlockContainer"] [data-testid="stPopover"] > button *,
+        [data-testid="stPopoverBody"] *,
+        [data-testid="stMainBlockContainer"] [data-testid="stExpander"] summary,
+        [data-testid="stMainBlockContainer"] [data-testid="stExpander"] summary *,
+        [data-testid="stMainBlockContainer"] [data-testid="stRadio"] label,
+        [data-testid="stMainBlockContainer"] [data-testid="stRadio"] span,
+        [data-testid="stMainBlockContainer"] [data-testid="stSelectbox"] label,
+        [data-testid="stMainBlockContainer"] [data-testid="stMultiSelect"] label,
+        [data-testid="stMainBlockContainer"] [data-baseweb="select"] > div,
+        [data-testid="stMainBlockContainer"] [data-baseweb="select"] span,
+        [data-testid="stMainBlockContainer"] [data-testid="stTable"] th,
+        [data-testid="stMainBlockContainer"] [data-testid="stTable"] td {{
+            color: #101828 !important;
+        }}
+        [data-testid="stMainBlockContainer"] [data-testid="stExpander"],
+        [data-testid="stMainBlockContainer"] [data-testid="stExpander"] summary,
+        [data-testid="stMainBlockContainer"] [data-baseweb="select"] > div,
+        [data-testid="stMainBlockContainer"] [data-testid="stTable"] th,
+        [data-testid="stMainBlockContainer"] [data-testid="stTable"] td {{
+            background-color: #FFFFFF !important;
+        }}
+        [data-testid="stMainBlockContainer"] [data-baseweb="tag"] {{
+            background-color: {PALETTE["tint_knob"]} !important;
+            color: #164C7E !important;
+        }}
+        [data-testid="stMainBlockContainer"] [data-baseweb="tag"] * {{
+            color: #164C7E !important;
+        }}
+        [data-baseweb="menu"],
+        [data-baseweb="menu"] li,
+        [data-baseweb="menu"] li *,
+        [data-baseweb="popover"] [role="option"],
+        [data-baseweb="popover"] [role="option"] * {{
+            background-color: #FFFFFF !important;
+            color: #101828 !important;
+        }}
+        [data-baseweb="menu"] li:hover,
+        [data-baseweb="menu"] li:hover *,
+        [data-baseweb="menu"] li[aria-selected="true"],
+        [data-baseweb="menu"] li[aria-selected="true"] * {{
+            background-color: {PALETTE["tint_knob"]} !important;
+            color: #0F2A43 !important;
+        }}
+        [data-testid="stMainBlockContainer"] [data-testid="stTabs"] button[role="tab"] {{
+            color: #4B5563 !important;
+            background-color: transparent !important;
+        }}
+        [data-testid="stMainBlockContainer"] [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{
+            color: #164C7E !important;
+            font-weight: 600 !important;
+        }}
+        [data-testid="stMainBlockContainer"] [data-testid="stCaptionContainer"] * {{
+            color: #4B5563 !important;
+        }}
+        [data-testid="stTooltipContent"],
+        div[data-baseweb="tooltip"] > div {{
+            background-color: #101828 !important;
+            color: #FFFFFF !important;
         }}
         button:focus-visible {{
             outline: 2px solid {PALETTE["knob"]} !important;
             outline-offset: 2px !important;
         }}
 
-        /* Native st.container(border=True, key=...) cards */
+        /* Native st.container(border=True, key=...) cards + equal-height Overview row */
         .st-key-overview_verify_card,
         .st-key-cause_map_side_card,
-        .st-key-cause_map_legend_card {{
+        .st-key-cause_map_legend_card,
+        .st-key-mc_gpu_card,
+        .st-key-mc_mem_card {{
             background-color: {PALETTE["surface"]} !important;
             border: 1px solid {PALETTE["border"]} !important;
             border-radius: 10px !important;
@@ -185,6 +436,27 @@ def inject_css():
         }}
         .st-key-overview_verify_card {{
             min-height: 174px;
+            margin-bottom: 8px;
+        }}
+        [data-testid="stHorizontalBlock"]:has(.st-key-overview_verify_card) {{
+            align-items: stretch !important;
+        }}
+        [data-testid="stHorizontalBlock"]:has(.st-key-overview_verify_card) > [data-testid="stColumn"] {{
+            display: flex !important;
+            flex-direction: column !important;
+        }}
+        [data-testid="stHorizontalBlock"]:has(.st-key-overview_verify_card) > [data-testid="stColumn"] > div,
+        [data-testid="stHorizontalBlock"]:has(.st-key-overview_verify_card) [data-testid="stElementContainer"]:has(.ct-kpi-card),
+        [data-testid="stHorizontalBlock"]:has(.st-key-overview_verify_card) .stMarkdown:has(.ct-kpi-card),
+        [data-testid="stHorizontalBlock"]:has(.st-key-overview_verify_card) .ct-kpi-card,
+        [data-testid="stHorizontalBlock"]:has(.st-key-overview_verify_card) .st-key-overview_verify_card {{
+            height: 100% !important;
+            flex: 1 1 auto !important;
+        }}
+        [data-testid="stHorizontalBlock"]:has(.st-key-overview_verify_card) .st-key-overview_verify_card {{
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
         }}
 
         /* Static HTML cards */
@@ -282,7 +554,7 @@ def inject_css():
             line-height: 1.4;
         }}
 
-        /* Small rounded status chips */
+        /* Small rounded status chips (>= 4.5:1 contrast) */
         .ct-chip {{
             display: inline-block;
             font-size: 13px;
@@ -291,11 +563,28 @@ def inject_css():
             border-radius: 999px;
             line-height: 1.4;
         }}
-        .ct-chip-good {{ background: {PALETTE["tint_good"]}; color: {PALETTE["good"]}; border: 1px solid #B7E1C9; }}
-        .ct-chip-warn {{ background: {PALETTE["tint_warn"]}; color: {PALETTE["warn"]}; border: 1px solid #F3D39B; }}
-        .ct-chip-danger {{ background: {PALETTE["tint_danger"]}; color: {PALETTE["danger"]}; border: 1px solid #F2B8B2; }}
-        .ct-chip-knob {{ background: {PALETTE["tint_knob"]}; color: {PALETTE["knob"]}; border: 1px solid #BDD6EE; }}
-        .ct-chip-symptom {{ background: {PALETTE["tint_symptom"]}; color: {PALETTE["symptom"]}; border: 1px solid #D1D5DB; }}
+        .ct-chip-good {{ background: {PALETTE["tint_good"]}; color: #1E563B; border: 1px solid #B7E1C9; }}
+        .ct-chip-warn {{ background: {PALETTE["tint_warn"]}; color: #7A4F0B; border: 1px solid #F3D39B; }}
+        .ct-chip-danger {{ background: {PALETTE["tint_danger"]}; color: #9E2A1E; border: 1px solid #F2B8B2; }}
+        .ct-chip-knob {{ background: {PALETTE["tint_knob"]}; color: #164C7E; border: 1px solid #BDD6EE; }}
+        .ct-chip-symptom {{ background: {PALETTE["tint_symptom"]}; color: #374151; border: 1px solid #D1D5DB; }}
+
+        /* Solid risk chips on the dark-navy sidebar card (higher specificity than sidebar span rule) */
+        section[data-testid="stSidebar"] .ct-sidebar-risk .ct-chip-danger {{
+            background-color: #C0392B !important;
+            color: #FFFFFF !important;
+            border: 1px solid #E57368 !important;
+        }}
+        section[data-testid="stSidebar"] .ct-sidebar-risk .ct-chip-warn {{
+            background-color: #B7791F !important;
+            color: #FFFFFF !important;
+            border: 1px solid #E2A94F !important;
+        }}
+        section[data-testid="stSidebar"] .ct-sidebar-risk .ct-chip-good {{
+            background-color: #2F855A !important;
+            color: #FFFFFF !important;
+            border: 1px solid #59B484 !important;
+        }}
 
         /* Honest link breakdown info card */
         .ct-info-card {{
@@ -374,8 +663,8 @@ def inject_css():
             height: 17px;
             border-radius: 999px;
             border: 1px solid #94A3B8;
-            background: #FFFFFF;
-            color: #334155;
+            background: #FFFFFF !important;
+            color: #1E293B !important;
             font-size: 11px;
             font-weight: 700;
             cursor: help;
@@ -394,8 +683,8 @@ def inject_css():
             left: 50%;
             transform: translateX(-50%);
             width: 240px;
-            background: #101828;
-            color: #FFFFFF;
+            background: #101828 !important;
+            color: #FFFFFF !important;
             font-size: 13px;
             font-weight: 400;
             line-height: 1.4;

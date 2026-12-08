@@ -35,46 +35,68 @@ def render_chip_html(text, tone="knob"):
     return f'<span class="ct-chip ct-chip-{safe_tone}">{html.escape(text)}</span>'
 
 
-def render_header_and_nav(pages):
-    """Render the full-width navy header band with wordmark, Simple|Detailed switch, and pill nav."""
+def resolve_selected_page(pages):
+    """Apply pending page navigation and return the current page name without rendering."""
     if "pending_page" in st.session_state:
         st.session_state["page"] = st.session_state.pop("pending_page")
-    if "view_mode" not in st.session_state:
-        st.session_state["view_mode"] = "Simple"
+    if "page" not in st.session_state or st.session_state["page"] not in pages:
+        st.session_state["page"] = pages[0]
+    return st.session_state["page"]
+
+
+def render_header_and_nav(pages, single_row=False):
+    """Render the navy header band with wordmark, guided-tour trigger, and pill nav."""
+    resolve_selected_page(pages)
 
     with st.container(key="top_header_band"):
-        c_left, c_right = st.columns([3.5, 1.15], vertical_alignment="center")
-        with c_left:
-            st.markdown(
-                '<div style="font-size:28px;font-weight:700;color:#FFFFFF;line-height:1.15;">CausalTwin</div>'
-                '<div style="font-size:15px;color:#CBD5E1;margin-top:3px;">'
-                "Finds why a system is failing and the smallest fix that prevents it"
-                "</div>",
-                unsafe_allow_html=True,
-            )
-        with c_right:
-            mode = st.segmented_control(
-                "View mode",
-                ["Simple", "Detailed"],
-                key="view_mode",
+        if single_row:
+            c_left, c_mid, c_right = st.columns([1.15, 7.8, 1.05], vertical_alignment="center")
+            with c_left:
+                st.markdown(
+                    '<div style="font-size:25px;font-weight:700;color:#FFFFFF;line-height:1.1;white-space:nowrap;">CausalTwin</div>',
+                    unsafe_allow_html=True,
+                )
+            with c_mid:
+                selected_page = st.pills(
+                    "Navigation",
+                    pages,
+                    key="page",
+                    label_visibility="collapsed",
+                )
+            with c_right:
+                if st.button("2-minute tour", key="header_tour_btn"):
+                    st.session_state["tour_active"] = True
+                    st.session_state["tour_step"] = 0
+                    st.session_state["pending_page"] = TOUR_STEPS[0][0]
+                    st.rerun()
+        else:
+            c_left, c_right = st.columns([3.5, 1.15], vertical_alignment="center")
+            with c_left:
+                st.markdown(
+                    '<div style="font-size:28px;font-weight:700;color:#FFFFFF;line-height:1.15;">CausalTwin</div>'
+                    '<div style="font-size:15px;color:#CBD5E1;margin-top:3px;">'
+                    "Finds why a system is failing and the smallest fix that prevents it"
+                    "</div>",
+                    unsafe_allow_html=True,
+                )
+            with c_right:
+                if st.button("2-minute tour", key="header_tour_btn"):
+                    st.session_state["tour_active"] = True
+                    st.session_state["tour_step"] = 0
+                    st.session_state["pending_page"] = TOUR_STEPS[0][0]
+                    st.rerun()
+
+            st.markdown('<div style="height:8px;"></div>', unsafe_allow_html=True)
+            selected_page = st.pills(
+                "Navigation",
+                pages,
+                key="page",
                 label_visibility="collapsed",
-                width="stretch",
-                help="Simple hides technical columns and run logs; Detailed shows full metrics.",
             )
-            if mode is None:
-                mode = "Simple"
-
-        st.markdown('<div style="height:8px;"></div>', unsafe_allow_html=True)
-        selected_page = st.pills(
-            "Navigation",
-            pages,
-            key="page",
-            label_visibility="collapsed",
-        )
         if selected_page is None:
-            selected_page = "Overview"
+            selected_page = pages[0]
 
-    return mode, selected_page
+    return selected_page
 
 
 def render_coach_bar():

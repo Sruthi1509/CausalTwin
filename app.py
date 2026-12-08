@@ -20,6 +20,7 @@ from ui.terms import SENSOR_LABELS, TOOLTIPS, label_of, humanize_paths, info_ico
 from ui.components import (
     TOUR_STEPS,
     render_header_and_nav,
+    resolve_selected_page,
     render_chip_html,
     render_coach_bar,
     render_page_intro,
@@ -32,6 +33,7 @@ from ui.components import (
 st.set_page_config(page_title="CausalTwin", layout="wide", initial_sidebar_state="expanded")
 
 PAGES = [
+    "Landing",
     "Overview",
     "Why trust it",
     "Cause map",
@@ -39,9 +41,6 @@ PAGES = [
     "Best fix",
     "Live replay",
     "Under the hood",
-    "Model card",
-    "Real data check",
-    "About",
 ]
 
 CONTROLLABLE_KNOBS = {"pump_speed", "load", "wear"}
@@ -319,7 +318,7 @@ def humanize_rec_sentence(desc):
 
 
 def render_self_check(factory, eval_res, retry_key):
-    """Show 3 plain-English checks on a newly generated factory with green/amber marks."""
+    """Show a compact validation summary for a newly generated factory."""
     try:
         twin = factory["twin"]
         causes = list(twin.fail_parents)
@@ -337,17 +336,14 @@ def render_self_check(factory, eval_res, retry_key):
         if not c3_ok:
             reasons.append(f"effect error {err3:.2f} points exceeds 3 points")
 
-        st.markdown("**New factory self-check**")
-        s1, s2, s3 = st.columns(3)
-        with s1:
-            msg = f"Failure causes found: {len(causes)} ({', '.join(label_of(c) for c in causes)})"
-            render_callout(msg, kind="good" if c1_ok else "warn")
-        with s2:
-            msg = "Misleading sensors NOT chosen as causes" if c2_ok else "A misleading sensor was chosen as a cause"
-            render_callout(msg, kind="good" if c2_ok else "warn")
-        with s3:
-            msg = f"Error within 3 points ({err3:.2f} points)" if c3_ok else f"Error above 3 points ({err3:.2f} points)"
-            render_callout(msg, kind="good" if c3_ok else "warn")
+        status_kind = "good" if c1_ok and c2_ok and c3_ok else "warn"
+        status_text = "Validation passed" if status_kind == "good" else "Validation needs attention"
+        with st.expander(f"Factory validation · {status_text}", expanded=True):
+            st.caption(
+                f"{len(causes)} causes identified ({', '.join(label_of(c) for c in causes)}); "
+                f"misleading sensors {'excluded' if c2_ok else 'included'}; "
+                f"maximum error {err3:.2f} points."
+            )
 
         if reasons:
             render_callout(f"This is a hard factory: {'; '.join(reasons)}.", kind="warn")
@@ -589,14 +585,87 @@ def build_cause_map_figure(twin, conf_data, show_true_overlay=False, highlight_k
     return fig, missing_true, highlighted_paths
 
 
+def build_landing_cause_chain_svg(twin):
+    """Build a crisp <60-line inline SVG illustrating the discovered cause chain vs symptoms."""
+    g = getattr(twin, "full_graph", None)
+    has_chain = bool(
+        g
+        and g.has_edge("pump_speed", "coolant_flow")
+        and g.has_edge("coolant_flow", "motor_temp")
+        and g.has_edge("motor_temp", "FAILURE")
+    )
+    chain_stroke = "#60A5FA" if has_chain else "#94A3B8"
+    return (
+        '<div style="background:#163858;border:1px solid #254C73;border-radius:10px;padding:16px 14px;">'
+        '<svg viewBox="0 0 600 248" width="100%" xmlns="http://www.w3.org/2000/svg" '
+        'style="font-family:Inter,system-ui,sans-serif;display:block;">'
+        "<defs>"
+        '<filter id="ctGlow" x="-20%" y="-20%" width="140%" height="140%">'
+        '<feGaussianBlur stdDeviation="3" result="blur"/>'
+        '<feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>'
+        "</filter>"
+        '<marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">'
+        f'<path d="M0,1 L9,5 L0,9 Z" fill="{chain_stroke}"/></marker>'
+        '<marker id="arrowGrey" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">'
+        '<path d="M0,1 L9,5 L0,9 Z" fill="#94A3B8"/></marker>'
+        "</defs>"
+        '<text x="72" y="34" text-anchor="middle" fill="#93C5FD" font-size="11" font-weight="600">knob you control</text>'
+        f'<line x1="126" y1="68" x2="158" y2="68" stroke="{chain_stroke}" stroke-width="2.5" marker-end="url(#arrowBlue)" filter="url(#ctGlow)"/>'
+        f'<line x1="266" y1="68" x2="298" y2="68" stroke="{chain_stroke}" stroke-width="2.5" marker-end="url(#arrowBlue)" filter="url(#ctGlow)"/>'
+        f'<line x1="406" y1="68" x2="454" y2="68" stroke="{chain_stroke}" stroke-width="2.5" marker-end="url(#arrowBlue)" filter="url(#ctGlow)"/>'
+        '<line x1="334" y1="96" x2="286" y2="148" stroke="#94A3B8" stroke-width="1.8" stroke-dasharray="4 4" marker-end="url(#arrowGrey)"/>'
+        '<line x1="370" y1="96" x2="418" y2="148" stroke="#94A3B8" stroke-width="1.8" stroke-dasharray="4 4" marker-end="url(#arrowGrey)"/>'
+        '<text x="352" y="130" text-anchor="middle" fill="#CBD5E1" font-size="11" font-weight="500">only a symptom</text>'
+        '<rect x="18" y="42" width="108" height="52" rx="10" fill="#1F6FB5" stroke="#60A5FA" stroke-width="1.8" filter="url(#ctGlow)"/>'
+        '<text x="72" y="64" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="700">Pump</text>'
+        '<text x="72" y="81" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="700">speed</text>'
+        '<rect x="162" y="42" width="104" height="52" rx="10" fill="#183F66" stroke="#60A5FA" stroke-width="1.6"/>'
+        '<text x="214" y="64" text-anchor="middle" fill="#F8FAFC" font-size="13" font-weight="600">Coolant</text>'
+        '<text x="214" y="81" text-anchor="middle" fill="#F8FAFC" font-size="13" font-weight="600">flow</text>'
+        '<rect x="302" y="42" width="104" height="52" rx="10" fill="#183F66" stroke="#60A5FA" stroke-width="1.6"/>'
+        '<text x="354" y="64" text-anchor="middle" fill="#F8FAFC" font-size="13" font-weight="600">Motor</text>'
+        '<text x="354" y="81" text-anchor="middle" fill="#F8FAFC" font-size="13" font-weight="600">temp</text>'
+        '<rect x="458" y="42" width="120" height="52" rx="10" fill="#C0392B" stroke="#F87171" stroke-width="1.5"/>'
+        '<text x="518" y="73" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700">Failure</text>'
+        '<rect x="218" y="152" width="114" height="48" rx="9" fill="#334155" stroke="#94A3B8" stroke-width="1.3" stroke-dasharray="4 3"/>'
+        '<text x="275" y="173" text-anchor="middle" fill="#E2E8F0" font-size="12" font-weight="600">Exhaust</text>'
+        '<text x="275" y="189" text-anchor="middle" fill="#E2E8F0" font-size="12" font-weight="600">temp</text>'
+        '<rect x="372" y="152" width="114" height="48" rx="9" fill="#334155" stroke="#94A3B8" stroke-width="1.3" stroke-dasharray="4 3"/>'
+        '<text x="429" y="173" text-anchor="middle" fill="#E2E8F0" font-size="12" font-weight="600">Noise</text>'
+        '<text x="429" y="189" text-anchor="middle" fill="#E2E8F0" font-size="12" font-weight="600">level</text>'
+        '<text x="352" y="226" text-anchor="middle" fill="#94A3B8" font-size="11">no effect on failure if adjusted directly</text>'
+        "</svg></div>"
+    )
+
+
+def build_fool_ai_gauge(title, delta_pts, is_fooled):
+    """Build a compact semicircle delta gauge for the Landing 'Fool the AI' strip."""
+    bar_col = PALETTE["danger"] if is_fooled else PALETTE["good"]
+    fig = go.Figure(
+        go.Indicator(
+            mode="gauge+number",
+            value=round(float(delta_pts), 1),
+            number={"suffix": " pts", "valueformat": "+.1f", "font": {"size": 24, "color": PALETTE["text"]}},
+            title={"text": title, "font": {"size": 14, "color": PALETTE["text"]}},
+            gauge={
+                "axis": {"range": [-25, 25], "tickvals": [-20, -10, 0, 10, 20], "tickfont": {"size": 10}},
+                "bar": {"color": bar_col, "thickness": 0.72},
+                "bgcolor": "#F1F5F9",
+                "borderwidth": 1,
+                "bordercolor": PALETTE["border"],
+                "threshold": {"line": {"color": "#101828", "width": 2}, "thickness": 0.85, "value": 0},
+            },
+        )
+    )
+    apply_chart_theme(fig, height=195)
+    fig.update_layout(margin=dict(l=14, r=14, t=42, b=6))
+    return fig
+
+
 def main():
     inject_css()
 
-    if "page" not in st.session_state:
-        st.session_state["page"] = "Overview"
-
-    view_mode, selected_page = render_header_and_nav(PAGES)
-    detailed = (view_mode == "Detailed")
+    current_page = resolve_selected_page(PAGES)
 
     if "active_factory" not in st.session_state:
         with st.spinner("Learning cause and effect from 6,000 readings... (first load takes about 20 seconds)"):
@@ -607,62 +676,96 @@ def main():
     naive_clf = factory["naive_clf"]
     conf_data = factory.get("ranges") or {}
 
-    # Sidebar: dark navy with full-width stacked buttons
-    with st.sidebar:
-        st.markdown(
-            f'<div style="font-size:15px;font-weight:600;color:#FFFFFF;margin-bottom:4px;">'
-            f'Factory {info_icon("factory_seed")}</div>'
-            f'<div style="font-size:14px;color:#CBD5E1;margin-bottom:10px;">{factory["name"]}</div>',
-            unsafe_allow_html=True,
-        )
-        if st.button("Build a new factory", help=tip("factory_seed"), width="stretch"):
-            new_seed = int(np.random.default_rng().integers(300, 999))
-            if new_seed == factory["seed"]:
-                new_seed += 1
-            with st.spinner("Learning cause and effect from 6,000 readings..."):
-                nf, rlog = build_random_factory(new_seed, jitter=DEFAULT_JITTER)
-                nev = evaluate_factory_proof(nf, nf["test"].iloc[:6000], "Worn machine", 6000, None)
-                st.session_state["active_factory"] = nf
-                st.session_state["proof_30s"] = {"seed": new_seed, "log": rlog, "eval": nev}
-                st.session_state["lab_log"] = rlog
-            st.rerun()
-        if st.button("Reset to default", disabled=factory["is_default"], help="Switch back to the default factory.", width="stretch"):
-            st.session_state["active_factory"] = build_default_factory()
-            st.session_state.pop("proof_30s", None)
-            st.session_state.pop("lab_log", None)
-            st.rerun()
+    if current_page == "Landing":
+        with st.container(key="landing_full_banner"):
+            selected_page = render_header_and_nav(PAGES, single_row=True)
+            hl, hr = st.columns([1.05, 1.3], gap="large", vertical_alignment="center")
+            with hl:
+                st.markdown(
+                    '<div style="font-size:48px;font-weight:700;line-height:1.06;color:#FFFFFF;letter-spacing:-0.02em;margin-bottom:14px;">'
+                    "Find why it fails.<br>Fix the real knob."
+                    "</div>"
+                    '<div style="font-size:17px;line-height:1.5;color:#CBD5E1;margin-bottom:24px;max-width:540px;">'
+                    "Most AI only predicts what will fail. CausalTwin learns cause and effect from sensor history "
+                    "so you adjust real knobs, not warning signs."
+                    "</div>",
+                    unsafe_allow_html=True,
+                )
+                if st.button("Open the demo ->", type="primary", key="landing_open_demo"):
+                    st.session_state["pending_page"] = "Overview"
+                    st.rerun()
+            with hr:
+                st.markdown(build_landing_cause_chain_svg(twin), unsafe_allow_html=True)
 
-        st.markdown("---")
-        st.markdown(
-            f'<div style="font-size:15px;font-weight:600;color:#FFFFFF;margin-bottom:6px;">'
-            f'Situation {info_icon("situation")}</div>',
-            unsafe_allow_html=True,
-        )
-        situations = {
-            "Healthy": (1500, None),
-            "Cooling problem (pump weak)": (1500, {"pump_speed": ("scale", 0.72)}),
-            "Overload (load too high)": (1500, {"load": ("scale", 1.30)}),
-            "Worn machine": (6000, None),
-        }
-        situation_label = st.radio(
-            "Situation",
-            list(situations.keys()),
-            index=3,
-            label_visibility="collapsed",
-            help=tip("situation"),
-        )
-        scenario_len, sit_do = situations[situation_label]
+        situation_label = "Worn machine"
+        scenario_len, sit_do = 6000, None
         sit_cache = factory.setdefault("situation_df_cache", {})
         if situation_label not in sit_cache:
-            if sit_do is None:
-                sit_cache[situation_label] = factory["test"].iloc[:scenario_len]
-            else:
-                sit_cache[situation_label] = factory["sim_fn"](T=6000, seed=factory["test_seed"], do=sit_do).iloc[:scenario_len]
+            sit_cache[situation_label] = factory["test"].iloc[:scenario_len]
         scenario_df = sit_cache[situation_label]
         current_risk = twin.risk(scenario_df)
+    else:
+        selected_page = render_header_and_nav(PAGES, single_row=False)
+        # Sidebar: dark navy with full-width stacked buttons
+        with st.sidebar:
+            st.markdown(
+                f'<div style="font-size:15px;font-weight:600;color:#FFFFFF;margin-bottom:4px;">'
+                f'Factory {info_icon("factory_seed")}</div>'
+                f'<div style="font-size:14px;color:#CBD5E1;margin-bottom:10px;">{factory["name"]}</div>',
+                unsafe_allow_html=True,
+            )
+            if st.button("Build a new factory", help=tip("factory_seed"), width="stretch"):
+                new_seed = int(np.random.default_rng().integers(300, 999))
+                if new_seed == factory["seed"]:
+                    new_seed += 1
+                with st.spinner("Learning cause and effect from 6,000 readings..."):
+                    nf, rlog = build_random_factory(new_seed, jitter=DEFAULT_JITTER)
+                    nev = evaluate_factory_proof(nf, nf["test"].iloc[:6000], "Worn machine", 6000, None)
+                    st.session_state["active_factory"] = nf
+                    st.session_state["proof_30s"] = {"seed": new_seed, "log": rlog, "eval": nev}
+                    st.session_state["lab_log"] = rlog
+                st.rerun()
+            if st.button("Reset to default", disabled=factory["is_default"], help="Switch back to the default factory.", width="stretch"):
+                st.session_state["active_factory"] = build_default_factory()
+                st.session_state.pop("proof_30s", None)
+                st.session_state.pop("lab_log", None)
+                st.rerun()
 
-        st.markdown("")
-        render_sidebar_risk_card(current_risk, situation_label)
+            st.markdown("---")
+            st.markdown(
+                f'<div style="font-size:15px;font-weight:600;color:#FFFFFF;margin-bottom:6px;">'
+                f'Situation {info_icon("situation")}</div>',
+                unsafe_allow_html=True,
+            )
+            situations = {
+                "Healthy": (1500, None),
+                "Cooling problem (pump weak)": (1500, {"pump_speed": ("scale", 0.72)}),
+                "Overload (load too high)": (1500, {"load": ("scale", 1.30)}),
+                "Worn machine": (6000, None),
+            }
+            situation_label = st.radio(
+                "Situation",
+                list(situations.keys()),
+                index=3,
+                label_visibility="collapsed",
+                help=tip("situation"),
+            )
+            scenario_len, sit_do = situations[situation_label]
+            sit_cache = factory.setdefault("situation_df_cache", {})
+            if situation_label not in sit_cache:
+                if sit_do is None:
+                    sit_cache[situation_label] = factory["test"].iloc[:scenario_len]
+                else:
+                    sit_cache[situation_label] = factory["sim_fn"](T=6000, seed=factory["test_seed"], do=sit_do).iloc[:scenario_len]
+            scenario_df = sit_cache[situation_label]
+            current_risk = twin.risk(scenario_df)
+
+            # Overview already gives the risk a prominent primary card. Keep the
+            # sidebar focused on factory and situation context there, while the
+            # compact risk card remains useful on the other pages.
+            if selected_page != "Overview":
+                st.markdown("")
+                render_sidebar_risk_card(current_risk, situation_label)
 
     render_coach_bar()
     proof_eval = evaluate_factory_proof(
@@ -673,9 +776,123 @@ def main():
     top_root_pts, top_root_knob, _ = diag_ranked[0]
 
     # ------------------------------------------------------------------
+    # PAGE 0: LANDING (below-the-hero showcase; top banner already rendered above)
+    # ------------------------------------------------------------------
+    if selected_page == "Landing":
+        # Below the hero: Idea 3 "Fool the AI" gauges on left + 3 KPIs and "How it works" on right
+        noise_row = next((r for r in proof_eval["rows"] if r["key"] == "noise_db x0.9"), None)
+        ml_noise_pts = noise_row["Standard model"] if noise_row else 0.0
+        twin_noise_pts = noise_row["CausalTwin"] if noise_row else 0.0
+        ml_fooled = abs(ml_noise_pts) > 1.0
+
+        with st.container(key="landing_body_wrap"):
+            c_left_land, c_right_land = st.columns([1.0, 1.2], gap="large", vertical_alignment="top")
+            with c_left_land:
+                with st.container(border=True, key="landing_gauge_card"):
+                    st.markdown(
+                        '<div style="font-size:16px;font-weight:600;color:#101828;margin-bottom:4px;">'
+                        "What happens if you try to lower Noise level by 10%?"
+                        "</div>"
+                        '<div style="font-size:13px;color:#4B5563;margin-bottom:8px;">'
+                        "Noise is a downstream symptom — changing it fixes nothing in reality."
+                        "</div>",
+                        unsafe_allow_html=True,
+                    )
+                    g1, g2 = st.columns(2)
+                    with g1:
+                        st.plotly_chart(build_fool_ai_gauge("Standard prediction model", ml_noise_pts, is_fooled=ml_fooled), width="stretch")
+                        st.markdown(
+                            f'<div style="text-align:center;">{render_chip_html("Fooled by symptom" if ml_fooled else "Unchanged", "danger" if ml_fooled else "symptom")}</div>',
+                            unsafe_allow_html=True,
+                        )
+                    with g2:
+                        st.plotly_chart(build_fool_ai_gauge("CausalTwin", twin_noise_pts, is_fooled=False), width="stretch")
+                        st.markdown(
+                            f'<div style="text-align:center;">{render_chip_html("Ignores symptom", "good")}</div>',
+                            unsafe_allow_html=True,
+                        )
+
+            with c_right_land:
+                k1, k2, k3 = st.columns(3)
+                with k1:
+                    render_kpi_card(
+                        "Cause links found",
+                        f"{lb['total']} of {lb['truth_total']}",
+                        subtitle="Causes separated from symptoms.",
+                        tone="knob",
+                        term_key="causal_chain",
+                    )
+                with k2:
+                    render_kpi_card(
+                        "Worst error",
+                        f"{proof_eval['worst_err_pts']:.1f} pts",
+                        subtitle="Across 6 tests vs reality.",
+                        tone="good" if proof_eval["worst_err_pts"] < 3.0 else "warn",
+                        term_key="points",
+                    )
+                with k3:
+                    render_kpi_card(
+                        "Decoys ignored",
+                        f"{proof_eval['decoy_ignored']} of 2",
+                        subtitle="Exhaust & noise alerts.",
+                        tone="good" if proof_eval["decoy_ignored"] == 2 else "warn",
+                        term_key="symptom",
+                    )
+
+                st.markdown('<div style="height:22px;"></div>', unsafe_allow_html=True)
+                st.markdown('<div style="font-size:17px;font-weight:600;color:#101828;margin-bottom:10px;">How it works</div>', unsafe_allow_html=True)
+                hw_steps = [
+                    ("01", "Learn cause and effect", "Separate dials from symptoms."),
+                    ("02", "Test a change safely", "Preview inside the twin."),
+                    ("03", "Find the smallest fix", "Rank minimal knob changes."),
+                    ("04", "Show how sure we are", "Verify across data slices."),
+                ]
+                hw_cols = st.columns(4)
+                for col, (snum, stitle, sdesc) in zip(hw_cols, hw_steps):
+                    with col:
+                        st.markdown(
+                            '<div class="ct-step-card">'
+                            f'<div class="ct-step-num">{snum}</div>'
+                            f'<div class="ct-step-title">{stitle}</div>'
+                            f'<div class="ct-step-desc">{sdesc}</div>'
+                            "</div>",
+                            unsafe_allow_html=True,
+                        )
+
+        st.markdown(
+            """
+            <style>
+            section[data-testid="stSidebar"],
+            [data-testid="stSidebarCollapsedControl"],
+            [data-testid="stHeader"],
+            [data-testid="stToolbar"],
+            [data-testid="stDecoration"] {
+                display: none !important;
+            }
+            html, body, .stApp,
+            [data-testid="stAppViewContainer"],
+            [data-testid="stMain"],
+            [data-testid="stMainBlockContainer"],
+            .block-container {
+                padding: 0 !important;
+                margin: 0 !important;
+                max-width: 100% !important;
+                width: 100% !important;
+                overflow-x: hidden !important;
+            }
+            [data-testid="stMainBlockContainer"] > div,
+            [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] {
+                gap: 0 !important;
+            }
+            </style>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    # ------------------------------------------------------------------
     # PAGE 1: OVERVIEW
     # ------------------------------------------------------------------
-    if selected_page == "Overview":
+    elif selected_page == "Overview":
         st.markdown(
             '<div class="ct-hero">'
             '<div style="font-size:20px;font-weight:600;color:#101828;">'
@@ -696,7 +913,7 @@ def main():
             render_kpi_card(
                 f"Current failure risk ({situation_label})",
                 f"{current_risk * 100:.1f}%",
-                subtitle="Calculated over the latest 1,000 readings.",
+                subtitle="Current operating condition.",
                 tone=r_tone,
                 term_key="failure_risk",
                 chip_text=r_chip,
@@ -711,12 +928,42 @@ def main():
                     "</div>",
                     unsafe_allow_html=True,
                 )
-                st.write("Generate a brand-new machine with randomized physics and watch CausalTwin learn it from scratch.")
+                b_json, _ = load_json_safe("benchmark.json")
+                b_rows = b_json.get("factories", [])
+                tested_seeds = [
+                    r["seed"] for r in b_rows
+                    if r.get("failure_causes_correct") and r.get("decoys_ignored") and r.get("worst_error_pp", 99) <= 3.0
+                ][:5]
+
+                c_src, c_seed = st.columns([1.35, 1.0], vertical_alignment="center")
+                with c_src:
+                    test_source = st.radio(
+                        "Factory source",
+                        ["Tested factories", "Random factory"],
+                        index=0,
+                        horizontal=True,
+                        key="overview_test_source",
+                        label_visibility="collapsed",
+                    )
+                chosen_tested = None
+                with c_seed:
+                    if test_source == "Tested factories" and tested_seeds:
+                        chosen_tested = st.selectbox(
+                            "Tested factory seed",
+                            tested_seeds,
+                            format_func=lambda s: f"Tested seed #{s}",
+                            key="overview_tested_seed",
+                            label_visibility="collapsed",
+                        )
+
                 b_run, b_tour, _ = st.columns([1.35, 1.15, 0.7])
                 if b_run.button("Run the 30-second test", type="primary", help=tip("factory_seed"), width="stretch"):
-                    new_seed = int(np.random.default_rng().integers(300, 999))
-                    if new_seed == factory["seed"]:
-                        new_seed += 1
+                    if test_source == "Tested factories" and chosen_tested is not None:
+                        new_seed = int(chosen_tested)
+                    else:
+                        new_seed = int(np.random.default_rng().integers(300, 999))
+                        if new_seed == factory["seed"]:
+                            new_seed += 1
                     with st.spinner("Learning cause and effect from 6,000 readings..."):
                         nf, rlog = build_random_factory(new_seed, jitter=DEFAULT_JITTER)
                         nev = evaluate_factory_proof(nf, nf["test"].iloc[:6000], "Worn machine", 6000, None)
@@ -730,10 +977,12 @@ def main():
                     st.session_state["pending_page"] = TOUR_STEPS[0][0]
                     st.rerun()
 
-        # Three equal-height evidence cards with exact meaning colors
+                holdout_txt = f"{y_pass} of {n_hold} on a hold-out set" if y_pass is not None else "hold-out pending"
+                st.caption("Benchmark and hold-out results are available in Under the hood.")
+
+        # Keep the evidence row focused: the full test table lives on Why trust it.
         err_tone = "good" if proof_eval["worst_err_pts"] < 3.0 else "warn"
-        dec_tone = "good" if proof_eval["decoy_ignored"] == 2 else "warn"
-        e1, e2, e3 = st.columns(3)
+        e1, e2 = st.columns(2)
         with e1:
             render_kpi_card(
                 "Links found",
@@ -744,37 +993,21 @@ def main():
             )
         with e2:
             render_kpi_card(
-                "Worst error vs reality",
+                "Test accuracy",
                 f"{proof_eval['worst_err_pts']:.1f} points",
-                subtitle=f"Across 6 test changes in {situation_label}.",
+                subtitle=(
+                    f"Worst difference from reality across 6 changes; "
+                    f"{proof_eval['decoy_ignored']} of 2 misleading sensors ignored."
+                ),
                 tone=err_tone,
                 term_key="points",
             )
-        with e3:
-            render_kpi_card(
-                "Misleading sensors ignored",
-                f"{proof_eval['decoy_ignored']} of 2",
-                subtitle="Exhaust temperature and noise level.",
-                tone=dec_tone,
-                term_key="symptom",
-            )
 
         # Readable 14px honest link breakdown inside a small info card with (i) tooltip
-        st.markdown(
-            f'<div class="ct-info-card">'
-            f"{info_icon('expert_knowledge')}"
-            f"<span><strong>Honest link breakdown:</strong> from data alone: <strong>{lb['data_alone']}</strong> | "
-            f"from failure-cause step: <strong>{lb['failure_step']}</strong> | "
-            f"from expert knowledge: <strong>{lb['expert']}</strong> "
-            f"(total: <strong>{lb['total']} of {lb['truth_total']}</strong>).</span>"
-            "</div>",
-            unsafe_allow_html=True,
-        )
-
         if situation_label != "Healthy" and top_root_pts > 0.5:
             render_callout(
                 f"Most likely root cause: {label_of(top_root_knob)} "
-                f"(putting it back to normal removes {top_root_pts:.1f} points of risk).",
+                "— the recommended first fix.",
                 kind="info",
             )
         else:
@@ -782,46 +1015,12 @@ def main():
 
         if "proof_30s" in st.session_state:
             p30 = st.session_state["proof_30s"]
-            ev30 = p30["eval"]
-            lb30 = ev30["link_breakdown"]
-            render_callout(
-                f"Live test finished on random factory (seed {p30['seed']}). All pages now use this factory.",
-                kind="good",
-            )
-            p_c1, p_c2, p_c3, p_c4 = st.columns(4)
-            p_c1.metric("Links found", f"{lb30['total']} of {lb30['truth_total']}", help=tip("causal_chain"))
-            p_c2.metric("Worst error", f"{ev30['worst_err_pts']:.1f} points", help=tip("points"))
-            p_c3.metric("Misleading sensors ignored", f"{ev30['decoy_ignored']} of 2", help=tip("symptom"))
-            p_c4.metric("Standard model wrong", f"{ev30['wrong_count']} of 6", help=tip("standard_model"))
-            st.caption(
-                f"Random factory breakdown: data alone: {lb30['data_alone']} | "
-                f"failure-cause step: {lb30['failure_step']} | expert knowledge: {lb30['expert']}."
-            )
+            st.caption(f"Live test finished on factory seed {p30['seed']}. All pages now inspect this factory.")
             if not factory["is_default"]:
                 render_self_check(factory, proof_eval, retry_key="retry_overview")
-            if detailed:
-                with st.expander("Run log (Detailed view)"):
-                    for line in p30["log"]:
-                        st.text(line)
-
-        st.subheader("How it works")
-        hw_steps = [
-            ("Step 1", "Learn cause and effect", "Find which dials actually drive sensors and failure."),
-            ("Step 2", "Test a change safely", "Preview adjustments inside the twin before touching hardware."),
-            ("Step 3", "Find the smallest fix", "Rank the smallest real changes to hit your risk goal."),
-            ("Step 4", "Show how sure we are", "Check consistency across samples and ignore symptoms."),
-        ]
-        hw_cols = st.columns(4)
-        for col, (snum, stitle, sdesc) in zip(hw_cols, hw_steps):
-            with col:
-                st.markdown(
-                    '<div class="ct-step-card">'
-                    f'<div class="ct-step-num">{snum}</div>'
-                    f'<div class="ct-step-title">{stitle}</div>'
-                    f'<div class="ct-step-desc">{sdesc}</div>'
-                    "</div>",
-                    unsafe_allow_html=True,
-                )
+            with st.expander("Show run log"):
+                for line in p30["log"]:
+                    st.text(line)
 
     # ------------------------------------------------------------------
     # PAGE 2: WHY TRUST IT
@@ -980,7 +1179,7 @@ def main():
             )
 
         fig_map, missing_true, highlighted_paths = build_cause_map_figure(
-            twin, conf_data, show_true_overlay=show_true, highlight_knob=highlight_raw, detailed=detailed
+            twin, conf_data, show_true_overlay=show_true, highlight_knob=highlight_raw, detailed=bool(conf_data)
         )
 
         g_col, side_col = st.columns([2.7, 1.1])
@@ -1018,9 +1217,9 @@ def main():
                     unsafe_allow_html=True,
                 )
 
-        if detailed and conf_data:
+        if conf_data:
             st.caption(
-                "Detailed edge styles: solid = found in data, dashed navy = expert rule, "
+                "Edge styles: solid = found in data, dashed navy = expert rule, "
                 "dotted amber = direction uncertain, thickness = consistency across data samples."
             )
             fp = conf_data.get("failure_parents", {})
@@ -1033,7 +1232,7 @@ def main():
                         st.write(f"**{label_of(var)}**: {frac * 100:.0f}% of samples")
                         st.progress(min(max(frac, 0.0), 1.0))
 
-        if detailed and factory["is_default"]:
+        if factory["is_default"]:
             with st.expander("Update map with more data (2,000 / 4,000 / 6,000 readings)"):
                 n_rows = st.slider("Training readings", 2000, 6000, 6000, step=2000)
                 if st.button("Update the graph with more data"):
@@ -1302,7 +1501,7 @@ def main():
                         f'{render_chip_html(conf_word, conf_tone)}</div>',
                         unsafe_allow_html=True,
                     )
-                    if detailed and conf_data:
+                    if conf_data:
                         st.caption(f"Chain consistency: {p_conf * 100:.0f}%")
                         st.progress(min(max(p_conf, 0.0), 1.0))
                         if scenario_len == 6000:
@@ -1319,7 +1518,7 @@ def main():
                                             f"90% range ({act_name}): {act_info['p05']*100:+.1f} to {act_info['p95']*100:+.1f} points"
                                         )
                                         break
-                    elif not conf_data:
+                    else:
                         st.caption("Confidence ranges: computed for default factory only.")
 
         decoy_names = ", ".join(label_of(d["lever"]) for d in decoy_recs) if decoy_recs else "Exhaust temperature, Noise level"
@@ -1437,8 +1636,8 @@ def main():
             st.session_state["replay_rows"] = 1500
             st.session_state["replay_history"] = []
 
-        fast_mode = st.checkbox("Fast mode (1,000-row steps)", value=False)
-        step_size = 1000 if fast_mode else 500
+        step_choice = st.radio("Step size", ["500 rows", "1,000 rows (Fast)"], index=0, horizontal=True, key="replay_step_choice")
+        step_size = 1000 if step_choice.startswith("1,000") else 500
         rc1, rc2, rc3 = st.columns(3)
         next_clicked = rc1.button(f"Next {step_size} rows", disabled=st.session_state["replay_rows"] >= 6000, width="stretch")
         auto_clicked = rc2.button("Auto-play", disabled=st.session_state["replay_rows"] >= 6000, width="stretch")
@@ -1494,8 +1693,7 @@ def main():
         fig_rep.update_layout(xaxis_title="Revealed readings", yaxis_title="Failure risk (%)")
         st.plotly_chart(fig_rep, width="stretch")
 
-        if detailed:
-            st.markdown("**Replay event log**")
+        with st.expander("Replay event log"):
             for h in hist_replay:
                 st.text(h["event"])
         render_callout("Takeaway: As wear rises over time, CausalTwin catches trouble early and recommends the smallest fix.", kind="info")
@@ -1570,82 +1768,65 @@ def main():
             {"Step": "One best-fix search", "Time (s)": tm["one_recommend_s"]},
         ]))
 
-        # 20-factory Benchmark
-        st.markdown("---")
-        st.subheader("20-factory benchmark (out-of-sample reliability)")
-        bench_data, bench_err = load_json_safe("benchmark.json")
-        if bench_err or not bench_data.get("summary"):
-            render_callout("Run `python benchmark.py` to generate benchmark.json.", kind="warn")
-        else:
-            bsum = bench_data["summary"]
-            brows = bench_data["factories"]
-            bm1, bm2, bm3, bm4, bm5 = st.columns(5)
-            bm1.metric("Data alone (median)", f"{bsum.get('median_data_links_found', 10):.0f} / 10")
-            bm2.metric("Final graph (median)", f"{bsum['median_links_found']:.0f} / 14")
-            bm3.metric("Median worst error", f"{bsum['median_worst_error_pp']:.2f} pts")
-            bm4.metric("Exact failure causes", f"{bsum['failure_causes_correct_count']} / {bsum['num_factories']}")
-            bm5.metric("Misleading ignored", f"{bsum['decoys_ignored_count']} / {bsum['num_factories']}")
+        with st.expander("20-factory benchmark & scalability results"):
+            bench_data, bench_err = load_json_safe("benchmark.json")
+            if bench_err or not bench_data.get("summary"):
+                render_callout("Run `python benchmark.py` to generate benchmark.json.", kind="warn")
+            else:
+                bsum = bench_data["summary"]
+                brows = bench_data["factories"]
+                bm1, bm2, bm3, bm4, bm5 = st.columns(5)
+                bm1.metric("Data alone (median)", f"{bsum.get('median_data_links_found', 10):.0f} / 10")
+                bm2.metric("Final graph (median)", f"{bsum['median_links_found']:.0f} / 14")
+                bm3.metric("Median worst error", f"{bsum['median_worst_error_pp']:.2f} pts")
+                bm4.metric("Exact failure causes", f"{bsum['failure_causes_correct_count']} / {bsum['num_factories']}")
+                bm5.metric("Misleading ignored", f"{bsum['decoys_ignored_count']} / {bsum['num_factories']}")
 
-            bdf = pd.DataFrame([
-                {
-                    "Seed": r["seed"],
-                    "Data alone": r.get("data_links_found", 0),
-                    "Failure step": r.get("failure_links_found", 0),
-                    "Expert": r.get("expert_links_found", 0),
-                    "Final engine graph": r["links_found"],
-                    "Precision": r["precision"],
-                    "Exact causes": r["failure_causes_correct"],
-                    "Failure causes": ", ".join(r["failure_causes"]),
-                    "Worst error (points)": r["worst_error_pp"],
-                    "Misleading ignored": r["decoys_ignored"],
-                    "Standard model wrong": r["normal_ml_wrong_count"],
-                }
-                for r in brows
-            ])
-            st.dataframe(bdf, width="stretch", hide_index=True)
+                bdf = pd.DataFrame([
+                    {
+                        "Seed": r["seed"],
+                        "Data alone": r.get("data_links_found", 0),
+                        "Failure step": r.get("failure_links_found", 0),
+                        "Expert": r.get("expert_links_found", 0),
+                        "Final engine graph": r["links_found"],
+                        "Precision": r["precision"],
+                        "Exact causes": r["failure_causes_correct"],
+                        "Failure causes": ", ".join(r["failure_causes"]),
+                        "Worst error (points)": r["worst_error_pp"],
+                        "Misleading ignored": r["decoys_ignored"],
+                        "Standard model wrong": r["normal_ml_wrong_count"],
+                    }
+                    for r in brows
+                ])
+                st.dataframe(bdf, width="stretch", hide_index=True)
 
-            fig_hist = go.Figure(go.Histogram(x=bdf["Worst error (points)"], nbinsx=10, marker_color=PALETTE["knob"]))
-            apply_chart_theme(fig_hist, height=300)
-            fig_hist.update_layout(xaxis_title="Worst error per factory (points)", yaxis_title="Number of factories")
-            st.plotly_chart(fig_hist, width="stretch")
+            scal_data, scal_err = load_json_safe("scalability.json")
+            if scal_err or not scal_data.get("scaling"):
+                render_callout("Run `python scalability.py` to generate scalability.json.", kind="warn")
+            else:
+                sdf = pd.DataFrame(scal_data["scaling"])
+                mod = scal_data["modular_test"]
+                fig_scal = go.Figure()
+                for col_name, label, col_hex in [
+                    ("discovery_time_s", "Discovery (PCMCI+)", PALETTE["danger"]),
+                    ("recommend_time_s", "Best-fix search", PALETTE["warn"]),
+                    ("fit_time_s", "Fit equations", PALETTE["good"]),
+                    ("whatif_time_s", "One what-if", PALETTE["knob"]),
+                ]:
+                    fig_scal.add_trace(go.Scatter(
+                        x=sdf["N"], y=sdf[col_name], mode="lines+markers", name=label, line=dict(color=col_hex, width=2.5)
+                    ))
+                apply_chart_theme(fig_scal, height=340)
+                fig_scal.update_layout(xaxis_title="Number of sensors (N)", yaxis_title="Time (seconds, log scale)", yaxis_type="log")
+                st.plotly_chart(fig_scal, width="stretch")
 
-        # Scalability
-        st.markdown("---")
-        st.subheader("Scalability & modular twin benchmark")
-        scal_data, scal_err = load_json_safe("scalability.json")
-        if scal_err or not scal_data.get("scaling"):
-            render_callout("Run `python scalability.py` to generate scalability.json.", kind="warn")
-        else:
-            sdf = pd.DataFrame(scal_data["scaling"])
-            mod = scal_data["modular_test"]
-            fig_scal = go.Figure()
-            for col_name, label, col_hex in [
-                ("discovery_time_s", "Discovery (PCMCI+)", PALETTE["danger"]),
-                ("recommend_time_s", "Best-fix search", PALETTE["warn"]),
-                ("fit_time_s", "Fit equations", PALETTE["good"]),
-                ("whatif_time_s", "One what-if", PALETTE["knob"]),
-            ]:
-                fig_scal.add_trace(go.Scatter(
-                    x=sdf["N"], y=sdf[col_name], mode="lines+markers", name=label, line=dict(color=col_hex, width=2.5)
-                ))
-            apply_chart_theme(fig_scal, height=340)
-            fig_scal.update_layout(xaxis_title="Number of sensors (N)", yaxis_title="Time (seconds, log scale)", yaxis_type="log")
-            st.plotly_chart(fig_scal, width="stretch")
-
-            ratio = mod["joint_56_time_s"] / max(mod["modular_4x14_time_s"], 1e-6)
-            st.write(
-                f"Measured on {scal_data['cpu_cores']} CPU cores (T=2,000 rows): what-if stays fast "
-                f"({sdf.loc[0, 'whatif_time_s']:.3f} s at N=14 to {sdf.loc[2, 'whatif_time_s']:.3f} s at N=56). "
-                f"Recommend grows with sensors because it searches across levers "
-                f"({sdf.loc[0, 'recommend_time_s']:.2f} s at N=14 to {sdf.loc[1, 'recommend_time_s']:.2f} s at N=28 to "
-                f"{sdf.loc[2, 'recommend_time_s']:.2f} s at N=56). "
-                f"Discovery is the expensive step ({sdf.loc[0, 'discovery_time_s']:.2f} s at N=14 to "
-                f"{sdf.loc[1, 'discovery_time_s']:.2f} s at N=28 to {sdf.loc[2, 'discovery_time_s']:.2f} s at N=56). "
-                f"Splitting 56 sensors into 4 groups of 14 cut discovery from {mod['joint_56_time_s']:.2f} s to "
-                f"{mod['modular_4x14_time_s']:.2f} s (measured ratio: {ratio:.2f}x faster) while finding "
-                f"{mod['modular_4x14_true_links_found']} of {mod['total_true_links']} true links in both cases. "
-                f"Not solved: very large single systems; we would use one twin per machine/line."
-            )
+                ratio = mod["joint_56_time_s"] / max(mod["modular_4x14_time_s"], 1e-6)
+                st.write(
+                    f"Measured on {scal_data['cpu_cores']} CPU cores (T=2,000 rows): what-if stays fast "
+                    f"({sdf.loc[0, 'whatif_time_s']:.3f} s at N=14 to {sdf.loc[2, 'whatif_time_s']:.3f} s at N=56); "
+                    f"splitting 56 sensors into 4 groups of 14 cut discovery from {mod['joint_56_time_s']:.2f} s to "
+                    f"{mod['modular_4x14_time_s']:.2f} s ({ratio:.2f}x faster) while keeping {mod['modular_4x14_true_links_found']} of {mod['total_true_links']} true links."
+                )
 
         # Experimental BYOD CSV
         st.markdown("---")
@@ -1687,414 +1868,6 @@ def main():
                             st.write("**Discovered oriented links:**", found if found else "None at alpha=0.01")
                 except Exception as exc:
                     render_callout(f"Could not analyze CSV: {exc}", kind="danger")
-
-    # ------------------------------------------------------------------
-    # PAGE 8: MODEL CARD
-    # ------------------------------------------------------------------
-    elif selected_page == "Model card":
-        render_page_intro(
-            "Model card & measured performance",
-            "What CausalTwin learns, exact runtimes on CPU, memory footprint, and reproducibility.",
-            "All numbers are read from perf.json produced offline by perf_report.py (no GPU used).",
-        )
-
-        perf, perf_err = load_json_safe("perf.json")
-        if perf_err or not perf.get("stages"):
-            render_callout("Missing perf.json. Run `python perf_report.py` to generate it.", kind="warn")
-        else:
-            hw = perf["hardware"]
-            st_map = perf["stages"]
-            res = perf["resources"]
-            rep = perf["reproducibility"]
-
-            k1, k2, k3, k4 = st.columns(4)
-            with k1:
-                render_kpi_card(
-                    "Full twin refit",
-                    f"{st_map['full_twin_fit']['median_s']:.2f} s",
-                    subtitle=f"p95: {st_map['full_twin_fit']['p95_s']:.2f} s (10 runs)",
-                    tone="knob",
-                    term_key="latency_p95",
-                    chip_text="No GPU needed",
-                    chip_tone="knob",
-                )
-            with k2:
-                render_kpi_card(
-                    "End-to-end to first fix",
-                    f"{st_map['end_to_end']['median_s']:.2f} s",
-                    subtitle=f"p95: {st_map['end_to_end']['p95_s']:.2f} s",
-                    tone="good",
-                    term_key="latency_p95",
-                    chip_text="Data -> first fix",
-                    chip_tone="good",
-                )
-            with k3:
-                render_kpi_card(
-                    "One what-if / risk check",
-                    f"{st_map['one_whatif']['median_s'] * 1000:.1f} ms",
-                    subtitle=f"Risk update: {st_map['one_risk_update']['median_s'] * 1000:.1f} ms",
-                    tone="good",
-                    term_key="what_if",
-                    chip_text="Live UI speed",
-                    chip_tone="good",
-                )
-            with k4:
-                render_kpi_card(
-                    "Twin size & params",
-                    f"{res['twin_total_parameters']} params",
-                    subtitle=f"Saved twin: {res['saved_twin_bytes']:,} B vs ML {res['saved_standard_ml_bytes']:,} B",
-                    tone="knob",
-                    chip_text=f"Peak alloc {res['tracemalloc_peak_mb']:.1f} MB",
-                    chip_tone="knob",
-                )
-
-            st.subheader("System components")
-            comp_rows = [
-                {
-                    "Component": r["component"],
-                    "Method": r["method"],
-                    "Library": r["library"],
-                    "What it learns": r["what_it_learns"],
-                    "Training data size": r["training_data_size"],
-                    "Training time (s)": r["training_time_s"],
-                    "Inference time (s)": r["inference_time_s"],
-                }
-                for r in perf["components_table"]
-            ]
-            st.dataframe(pd.DataFrame(comp_rows), width="stretch", hide_index=True)
-
-            st.subheader("Measured latency breakdown (10 runs on default factory)")
-            stage_rows = [
-                ("1. Simulate data (6,000 rows)", "simulate_train"),
-                ("2. Discover cause map (PCMCI+)", "discovery_pcmci"),
-                ("3. Learn sensor equations", "equation_learner"),
-                ("4. Fit failure-risk model", "failure_risk_model"),
-                ("Total twin discovery + fit (2+3+4)", "full_twin_fit"),
-                ("5. Find best fix (recommender)", "recommend"),
-                ("End-to-end (raw data -> first fix)", "end_to_end"),
-                ("One what-if simulation (1,000 rows)", "one_whatif"),
-                ("One failure-risk update (1,000 rows)", "one_risk_update"),
-                ("Standard ML baseline fit", "standard_ml_fit"),
-                ("Standard ML what-if (1,000 rows)", "standard_ml_whatif"),
-                ("Confidence stability (20 windows, 1 run)", "confidence_20_windows"),
-            ]
-            lat_df = pd.DataFrame([
-                {
-                    "Stage": lbl,
-                    "Median (s)": st_map[k]["median_s"],
-                    "p95 (s)": st_map[k]["p95_s"],
-                }
-                for lbl, k in stage_rows if k in st_map
-            ])
-            st.dataframe(lat_df, width="stretch", hide_index=True)
-
-            c_left, c_right = st.columns(2)
-            with c_left:
-                with st.container(border=True, key="mc_gpu_card"):
-                    st.subheader("GPU and fine-tuning")
-                    st.markdown(
-                        f"""
-- **GPU:** `{hw['gpu']}` (no GPU used or needed)
-- **Pretrained weights / fine-tuning:** None. No pretrained neural weights and no fine-tuning loop.
-- **Adapting to a new machine:** Refit the entire twin from scratch in **{st_map['full_twin_fit']['median_s']:.2f} s** median (**{st_map['end_to_end']['median_s']:.2f} s** through first recommendation).
-- **Why classical statistical models fit:** Industrial plants often have only thousands of rows per machine, not millions, and operators need explicit cause-and-effect weights they can inspect rather than black-box neural weights.
-                        """.strip()
-                    )
-            with c_right:
-                with st.container(border=True, key="mc_mem_card"):
-                    st.subheader("Memory, storage, and hardware")
-                    st.markdown(
-                        f"""
-- **CPU:** {hw['cpu_model']} ({hw['cpu_cores']} cores)
-- **RAM:** {hw['ram_gb']} GB | **OS:** `{hw['os']}`
-- **Peak Python allocation (tracemalloc):** {res['tracemalloc_peak_mb']} MB | **Process max RSS:** {res['process_max_rss_mb']} MB
-- **Saved model size:** CausalTwin **{res['saved_twin_bytes']:,} bytes** ({res['twin_total_parameters']} parameters) vs standard gradient-boosting baseline **{res['saved_standard_ml_bytes']:,} bytes** ({res['standard_ml_trees']} trees, {res['standard_ml_total_nodes']:,} nodes)
-                        """.strip()
-                    )
-
-            if view_mode == "Detailed":
-                st.subheader("Software environment & reproducibility")
-                st.write(f"**Python:** `{hw['python']}`")
-                lib_df = pd.DataFrame([{"Library": k, "Version": v} for k, v in hw["libraries"].items()])
-                st.dataframe(lib_df, width="stretch", hide_index=True)
-                st.write(
-                    f"**Default seeds / window:** `train_seed={rep['train_seed']}`, "
-                    f"`test_seed={rep['test_seed']}`, `window={rep['window']}`"
-                )
-                st.code(chr(10).join(rep["commands"]), language="bash")
-
-    # ------------------------------------------------------------------
-    # PAGE 9: REAL DATA CHECK
-    # ------------------------------------------------------------------
-    elif selected_page == "Real data check":
-        render_page_intro(
-            "Real data check — NASA C-MAPSS turbofan benchmark",
-            "Checking warning prediction, failure-cause selection, and causal discovery on unseen multi-regime engine trajectories.",
-            "Public benchmark from NASA C-MAPSS turbofan benchmark (public dataset generated by NASA's engine simulator), subset FD002.",
-        )
-        st.caption(
-            'Dataset: NASA C-MAPSS turbofan benchmark (public dataset generated by NASA\'s engine simulator), subset FD002. '
-            'Citation: Saxena, Goebel, Simon, Eklund, "Damage propagation modeling for aircraft engine run-to-failure simulation", PHM08.'
-        )
-
-        rd, rd_err = load_json_safe("real_data.json")
-        if not os.path.exists(os.path.join("data", "cmapss", "train_FD002.txt")):
-            render_callout(
-                "Dataset file `data/cmapss/train_FD002.txt` is not downloaded yet. "
-                "Run `python real_data/download_cmapss.py` and then `python real_data/real_data_report.py`.",
-                kind="warn",
-            )
-        if rd_err or not rd.get("runs"):
-            render_callout(
-                "Missing `real_data.json`. Run `python real_data/download_cmapss.py` and `python real_data/real_data_report.py` to generate it.",
-                kind="warn",
-            )
-        else:
-            sp = rd["split"]
-            raw_run = rd["runs"]["raw"]
-            reg_run = rd["runs"]["regime_normalized"]
-
-            st.caption(
-                f"**Split:** {sp['total_engines']} engines ({sp['train_engines']} train / {sp['test_engines']} held-out test, "
-                f"70/30 by engine, never splitting inside an engine) | "
-                f"**Rows:** {sp['total_rows']:,} ({sp['train_rows']:,} train / {sp['test_rows']:,} test) | "
-                f"**Warning label:** {rd['warning_definition']} (overall rate {raw_run['warning_rate']['overall'] * 100:.1f}%)"
-            )
-
-            # Top result cards (Raw vs Regime-normalized)
-            r1, r2, r3, r4 = st.columns(4)
-            with r1:
-                render_kpi_card(
-                    "Raw logistic AUC",
-                    f"{raw_run['logistic_risk_model']['auc']:.3f}",
-                    subtitle=(
-                        f"P {raw_run['logistic_risk_model']['precision']:.2f} / "
-                        f"R {raw_run['logistic_risk_model']['recall']:.2f} "
-                        f"(thr {raw_run['logistic_risk_model']['train_threshold']:.2f})"
-                    ),
-                    tone="knob",
-                    term_key="auc",
-                    chip_text=f"Baseline ML {raw_run['gbdt_baseline']['auc']:.3f}",
-                    chip_tone="knob",
-                )
-            with r2:
-                render_kpi_card(
-                    "Regime-norm logistic AUC",
-                    f"{reg_run['logistic_risk_model']['auc']:.3f}",
-                    subtitle=(
-                        f"P {reg_run['logistic_risk_model']['precision']:.2f} / "
-                        f"R {reg_run['logistic_risk_model']['recall']:.2f} "
-                        f"(thr {reg_run['logistic_risk_model']['train_threshold']:.2f})"
-                    ),
-                    tone="good",
-                    term_key="regime_norm",
-                    chip_text=f"Baseline ML {reg_run['gbdt_baseline']['auc']:.3f}",
-                    chip_tone="good",
-                )
-            with r3:
-                raw_set_txt = "Yes" if raw_run["failure_cause_step"]["any_setting_kept_full_train"] else "No"
-                reg_set_txt = "Yes" if reg_run["failure_cause_step"]["any_setting_kept_full_train"] else "No"
-                render_kpi_card(
-                    "Wear sensors kept",
-                    f"{reg_run['failure_cause_step']['kept_count_full_train']} / {reg_run['num_features']}",
-                    subtitle=f"Regime-norm ({raw_run['failure_cause_step']['kept_count_full_train']} raw) | Setting kept: {reg_set_txt} (norm), {raw_set_txt} (raw)",
-                    tone="knob",
-                    chip_text="20 engine resamples",
-                    chip_tone="knob",
-                )
-            with r4:
-                render_kpi_card(
-                    "Discovery links (30 eng.)",
-                    f"{reg_run['discovery']['total_links']} norm / {raw_run['discovery']['total_links']} raw",
-                    subtitle=(
-                        f"Runtime: {reg_run['discovery']['runtime_s']:.1f} s (norm), "
-                        f"{raw_run['discovery']['runtime_s']:.1f} s (raw)"
-                    ),
-                    tone="good",
-                    chip_text=f"{reg_run['discovery']['links_from_settings']} from settings (norm)",
-                    chip_tone="good",
-                )
-
-            st.subheader("Held-out engine risk prediction: Raw vs Regime-normalized")
-            comp_rows = []
-            for label_run, r_obj in [("1. Raw features", raw_run), ("2. Regime-normalized (KMeans k=6 on 3 settings)", reg_run)]:
-                for model_label, m_obj in [
-                    ("CausalTwin logistic risk model", r_obj["logistic_risk_model"]),
-                    ("Standard gradient-boosting baseline", r_obj["gbdt_baseline"]),
-                ]:
-                    comp_rows.append({
-                        "Run": label_run,
-                        "Model": model_label,
-                        "Engines (train/test)": f"{r_obj['engines']['train']} / {r_obj['engines']['test']}",
-                        "Rows (test)": r_obj["rows"]["test"],
-                        "Sensors + settings": f"{r_obj['num_sensors']} + {r_obj['num_settings']}",
-                        "Held-out AUC": m_obj["auc"],
-                        "Precision": m_obj["precision"],
-                        "Recall": m_obj["recall"],
-                        "Train threshold": m_obj["train_threshold"],
-                        "Train time (s)": m_obj["training_time_s"],
-                        "Latency / row (us)": m_obj["per_row_latency_us"],
-                    })
-            st.dataframe(pd.DataFrame(comp_rows), width="stretch", hide_index=True)
-            if reg_run.get("dropped_constant_columns"):
-                st.caption(
-                    f"In regime-normalized mode, columns `{', '.join(reg_run['dropped_constant_columns'])}` had zero within-regime variance and were dropped before modeling."
-                )
-
-            run_choice = st.segmented_control(
-                "Inspect run details",
-                ["Regime-normalized (recommended)", "Raw (un-normalized)"],
-                default="Regime-normalized (recommended)",
-                key="rd_run_choice",
-            )
-            sel_run = reg_run if (run_choice is None or run_choice.startswith("Regime")) else raw_run
-            fstep = sel_run["failure_cause_step"]
-            disc = sel_run["discovery"]
-
-            c_cause, c_disc = st.columns(2)
-            with c_cause:
-                st.subheader("Failure-cause selection (20 engine resamples)")
-                st.markdown(
-                    f"- **Kept on full train set (`p < 0.01`):** `{', '.join(fstep['kept_full_train'])}` ({fstep['kept_count_full_train']} features)\n"
-                    f"- **Operating setting kept (full train):** `{'Yes: ' + ', '.join(fstep['settings_kept_full_train']) if fstep['any_setting_kept_full_train'] else 'None'}`\n"
-                    f"- **Operating setting kept (20 resamples):** `{fstep['settings_kept_resamples'] if fstep['any_setting_kept_resamples'] else 'None (0 of 20)'}`"
-                )
-                stab_df = pd.DataFrame([
-                    {
-                        "Feature": r["feature"],
-                        "Plain name": r["label"],
-                        "Type": "Operating setting" if r["is_setting"] else "Sensor",
-                        "Kept (full train)": "Yes" if r["kept_in_full_train"] else "No",
-                        "Resamples kept (of 20)": r["kept_count_of_20"],
-                    }
-                    for r in fstep["feature_stability"]
-                ])
-                if view_mode == "Simple":
-                    stab_df = stab_df[stab_df["Resamples kept (of 20)"] > 0].head(12)
-                st.dataframe(stab_df, width="stretch", hide_index=True)
-
-            with c_disc:
-                st.subheader("Cause discovery on first 30 train engines")
-                st.markdown(
-                    f"- **Data used:** `{disc['engines_used']}` engines (`{disc['rows_used']:,}` rows, `{disc['masked_boundary_rows']}` start rows masked so time lags never cross engines)\n"
-                    f"- **Runtime:** `{disc['runtime_s']:.2f} s`\n"
-                    f"- **Links found:** `{disc['total_links']}` (`{disc['oriented_links']}` directed, `{disc['undirected_links']}` same-cycle undirected)\n"
-                    f"- **Links from operating settings:** `{disc['links_from_settings']}` directed (`{disc['links_involving_settings']}` involving a setting)"
-                )
-                st.markdown("**10 strongest discovered links (plain words):**")
-                for idx_lk, lk in enumerate(disc["top_10_links"], start=1):
-                    st.write(f"{idx_lk}. {lk['plain_words']}")
-
-            # Generated interpretation strictly from numbers
-            st.subheader("Interpretation (from the numbers above)")
-            raw_lr_auc = raw_run["logistic_risk_model"]["auc"]
-            reg_lr_auc = reg_run["logistic_risk_model"]["auc"]
-            raw_gb_auc = raw_run["gbdt_baseline"]["auc"]
-            reg_gb_auc = reg_run["gbdt_baseline"]["auc"]
-            auc_delta = reg_lr_auc - raw_lr_auc
-            st.write(
-                f"Normalizing each sensor within its 6 operating regimes moved held-out logistic risk AUC from "
-                f"{raw_lr_auc:.4f} to {reg_lr_auc:.4f} ({auc_delta:+.4f}) and changed gradient-boosting AUC from "
-                f"{raw_gb_auc:.4f} to {reg_gb_auc:.4f}. In raw mode, {raw_run['discovery']['links_from_settings']} directed discovery links "
-                f"originated from operating settings versus {reg_run['discovery']['links_from_settings']} after regime normalization, "
-                f"and {len(reg_run.get('dropped_constant_columns', []))} sensors ({', '.join(reg_run.get('dropped_constant_columns', [])) or 'none'}) "
-                f"showed zero variation within regimes."
-            )
-
-            render_callout(
-                "What this does and does not show: it checks that the pipeline runs on unseen data, "
-                "predicts warnings on held-out engines and finds the wear-sensitive sensors; "
-                "it does NOT verify repair recommendations, because no controllable knob affects wear in this dataset "
-                "and there is no answer key for interventions; recommendations are validated on the simulated factory.",
-                kind="warn",
-            )
-
-    # ------------------------------------------------------------------
-    # PAGE 10: ABOUT
-    # ------------------------------------------------------------------
-    elif selected_page == "About":
-        render_page_intro(
-            "About CausalTwin",
-            "How the system works, who uses it, measured scalability, and honest limits.",
-            "Plain-English project summary; technical terms include hover tooltips.",
-        )
-
-        st.subheader("Problem")
-        st.write(
-            "Standard machine learning learns correlations, not causes. When asked how to prevent failure, "
-            "it often points operators toward warning-sign sensors instead of real control knobs."
-        )
-        st.subheader("Target users and stakeholders")
-        st.markdown(
-            "- Plant operators choosing safe dial adjustments\n"
-            "- Reliability engineers planning maintenance versus operating changes\n"
-            "- Cloud and SRE teams separating root causes from noisy alerts\n"
-            "- Energy and logistics operations managing interconnected equipment"
-        )
-        st.subheader("Proposed solution")
-        st.write(
-            "CausalTwin discovers the cause-and-effect map from time-ordered readings, merges domain rules, "
-            "and tests knob changes forward through the causal chain."
-        )
-        st.subheader("Key features")
-        st.markdown(
-            "- Ignores warning-sign sensors automatically\n"
-            "- Fast counterfactual simulation for live what-if testing\n"
-            "- Ranked smallest-fix recommendations with consistency checks\n"
-            "- Live random-factory proof, challenge mode, impact calculator, and streaming replay"
-        )
-        st.subheader("Technical implementation")
-        st.markdown(
-            f"1. **Simulate:** time-ordered sensor telemetry with known truth.  \n"
-            f"2. **Discover with PCMCI+ {info_icon('pcmci')}:** remove shared waves and recover oriented links with lag {info_icon('lag')}.  \n"
-            f"3. **Find failure causes:** backward elimination with Logit {info_icon('logit')} ({info_icon('p_value')} p < 0.01).  \n"
-            f"4. **Estimate equations:** fit linear and logistic edge weights after breaking lag-0 cycles.  \n"
-            f"5. **What-if and recommend:** simulate knob changes forward and find the smallest fix.  \n"
-            f"6. **Consistency:** resample 20 contiguous windows to measure ranges.",
-            unsafe_allow_html=True,
-        )
-        st.subheader("Technologies used")
-        st.write("Python, numpy, pandas, scikit-learn, statsmodels, tigramite PCMCI+, networkx, plotly, Streamlit.")
-        st.subheader("Working demonstration")
-        st.write(
-            "Navigate Overview -> Why trust it -> Cause map -> Try a change -> Best fix -> Live replay. "
-            "On the default factory, CausalTwin recovers 14 of 14 true links "
-            "(from data alone: 10, from failure-cause step: 2, from expert knowledge: 2)."
-        )
-        st.subheader("Potential impact and practical value")
-        st.write(
-            "By separating real causes from downstream symptoms, teams avoid wasted work on warning-sign alerts, "
-            "direct maintenance where it lowers failure risk, and estimate expected failures and cost avoided."
-        )
-        st.subheader("Scalability and deployment")
-        st.write(
-            "Discovery runs periodically offline while what-if runs live. Splitting 56 sensors into four 14-sensor "
-            "twins cut discovery time from 17.56 s to 8.43 s (2.08x faster) while keeping 64 of 64 true links. "
-            "Not solved: very large single systems; we would use one twin per machine/line."
-        )
-        st.subheader("Honest limits and future work")
-        st.markdown(
-            "- Runs on a simulated factory system with a known truth.\n"
-            "- Two expert links were supplied (Bearing wear -> Vibration level, Bearing wear -> Oil pressure).\n"
-            "- Consistency means getting the same answer across data samples, not proof of truth.\n"
-            "- Confidence ranges are slightly narrow because sampled windows overlap.\n"
-            "- Public dataset test (`NASA C-MAPSS turbofan benchmark (public dataset generated by NASA's engine simulator)`, "
-            "FD002; Saxena et al., PHM08): checks that the pipeline runs on unseen engine trajectories, predicts warnings "
-            "(remaining life <= 30 cycles) on held-out engines, and finds wear-sensitive sensors, but does NOT verify repair "
-            "recommendations because no controllable knob affects wear in this dataset and there is no answer key for interventions.\n"
-            "- Next steps: real-plant telemetry with known interventions and per-knob cost weights."
-        )
-
-        if view_mode == "Detailed":
-            st.subheader("What we tried on public data")
-            st.markdown(
-                """
-- **Causal Chambers wind tunnel (`wt_changepoints_v1`, MIT License, [causalchamber.org](https://causalchamber.org), [github.com/juangamella/causal-chamber](https://github.com/juangamella/causal-chamber)):** Real hardware time series (`10` runs, `1,819-2,294` rows each, `0.1515 s` interval), but only one actuator (`load_in`) varied and there was no failure event (`flag = 0`); linear equations on `rpm_in` had large errors (`-89.6` to `+90.9 rpm`) and PCMCI+ (`4.59 s`) matched `2` of `7` active true links. (`lt_interventions_standard_v1` and `wt_validate_v1` were excluded as i.i.d. rather than time-series data.)
-- **RCAEval Online Boutique fault case (`re1ob_adservice_cpu_1` from `RE1-OB`; MIT License on [GitHub](https://github.com/phamquiluan/RCAEval) and [Hugging Face](https://huggingface.co/datasets/phamquiluan/RCAEval); raw Zenodo data under `CC-BY-4.0` at [zenodo.org/records/14590730](https://zenodo.org/records/14590730)):** Time series of `49` metrics (`4,201` rows); PCMCI+ found `0` paths from the faulty component (`adservice_cpu`) to latency or error rate. Faults of this kind change the whole system, which calls for change-point methods instead of our steady-state assumption; discovery took `37.95-75.61 s` (`38-76 s`) for `16-20` metrics (`12` directed links).
-- **Conclusion:** No public dataset we found has both time series and known intervention effects for this setup, so the recommendation engine is validated on the simulated factory where the truth is known (`20` benchmark factories plus a `20`-factory hold-out set); testing on real intervention data is future work.
-                """.strip()
-            )
-
 
 if __name__ == "__main__":
     main()

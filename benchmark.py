@@ -90,20 +90,17 @@ def _eval_one_factory(seed):
     }
 
 
-def main():
-    t0 = time.perf_counter()
-    seeds = list(range(100, 120))
-    workers = min(os.cpu_count() or 2, 4)
-
-    with ProcessPoolExecutor(max_workers=workers) as pool:
-        rows = list(pool.map(_eval_one_factory, seeds))
-
+def _summarize(rows, elapsed_s):
+    """Aggregate per-factory evaluation rows into a benchmark summary dict."""
     errs = [r["worst_error_pp"] for r in rows]
     links = [r["links_found"] for r in rows]
     data_links = [r["data_links_found"] for r in rows]
     ml_wrong = [r["normal_ml_wrong_count"] for r in rows]
-
-    summary = {
+    all_ok = [
+        r["failure_causes_correct"] and r["decoys_ignored"] and r["worst_error_pp"] <= 3.0
+        for r in rows
+    ]
+    return {
         "num_factories": len(rows),
         "jitter": DEFAULT_JITTER,
         "median_data_links_found": float(np.median(data_links)),
@@ -113,15 +110,41 @@ def main():
         "worst_case_error_pp": round(float(max(errs)), 2),
         "failure_causes_correct_count": int(sum(r["failure_causes_correct"] for r in rows)),
         "decoys_ignored_count": int(sum(r["decoys_ignored"] for r in rows)),
+        "all_checks_passed_count": int(sum(all_ok)),
         "median_normal_ml_wrong": float(np.median(ml_wrong)),
-        "runtime_seconds": round(time.perf_counter() - t0, 2),
+        "runtime_seconds": round(elapsed_s, 2),
     }
 
-    payload = {"summary": summary, "factories": rows}
+
+def main():
+    t0 = time.perf_counter()
+    seeds = list(range(100, 120))
+    holdout_seeds = list(range(300, 320))
+    workers = min(os.cpu_count() or 2, 4)
+
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        rows = list(pool.map(_eval_one_factory, seeds))
+    t_main = time.perf_counter() - t0
+
+    t1 = time.perf_counter()
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        holdout_rows = list(pool.map(_eval_one_factory, holdout_seeds))
+    t_hold = time.perf_counter() - t1
+
+    summary = _summarize(rows, t_main)
+    holdout_summary = _summarize(holdout_rows, t_hold)
+
+    payload = {
+        "summary": summary,
+        "factories": rows,
+        "holdout_summary": holdout_summary,
+        "holdout_factories": holdout_rows,
+    }
     with open("benchmark.json", "w") as f:
         json.dump(payload, f, indent=2)
 
     print("Benchmark summary:", json.dumps(summary, indent=2))
+    print("Hold-out summary:", json.dumps(holdout_summary, indent=2))
 
 
 if __name__ == "__main__":

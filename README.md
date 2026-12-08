@@ -40,16 +40,16 @@ Python, `numpy`, `pandas`, `scikit-learn`, `statsmodels`, `tigramite` (PCMCI+), 
 
 ## Working demonstration
 
-Run `app.py` and step through the 8 tabs:
+Run `app.py` and step through the 8 product pages (slide/benchmark details are archived in `docs/PPT_AND_REFERENCE.md`):
 
-- **Start here:** headline problem, 3 live proof cards, and the **"Run the 30-second proof"** button on a fresh random factory.
-- **The proof:** scoreboard, highlighted table, and horizontal bar chart comparing Normal ML, CausalTwin, and reality.
-- **Causal graph:** layered interactive map, knob-to-failure path highlighter, true-graph overlay, and stability bars.
-- **What-if + Challenge:** live sliders + 3 quick presets, risk-over-time chart, and **Judge's challenge** with running scoreboard.
-- **Recommendation + Impact:** smallest-fix cards, path confidence, copy-ready/downloadable report, and **Impact calculator** comparing CausalTwin vs. normal ML's top choice.
-- **Watch it work:** streaming replay (`1,500` to `6,000` rows) with risk gauge, timeline chart, automatic >30% red alert, and event log.
-- **Lab (proof it is real):** custom factory builder, live data preview, learned plain-word equations, measured timings, 20-factory benchmark, scalability charts, and experimental CSV upload.
-- **About:** plain-English summary, deployment model, and honest limits.
+- **Landing:** full-bleed dark navy hero with inline causal-chain visual, *"Fool the AI"* gauge comparison, 3 headline KPIs, **How it works** row, and **Open the demo ->** CTA.
+- **Overview:** live failure risk card, compact **Tested factories** / **Random factory** 30-second test, 3 proof cards, and root-cause callout.
+- **Why trust it:** scoreboard, highlighted comparison table, and horizontal bar chart comparing Normal ML, CausalTwin, and reality.
+- **Cause map:** layered interactive map, knob-to-failure path highlighter, true-graph overlay, and consistency bars.
+- **Try a change:** live sliders + quick presets, risk-over-time chart, and **Judge's challenge** with running scoreboard.
+- **Best fix:** ranked smallest fixes, path consistency & ranges, copy-ready/downloadable report, and **Impact calculator** comparing CausalTwin vs. normal ML's top choice.
+- **Live replay:** streaming replay (`1,500` to `6,000` rows, `500` or `1,000` step size) with risk gauge, timeline chart, automatic >30% alert, and expandable event log.
+- **Under the hood:** custom factory builder, live training preview & plain-word equations, expandable 20-factory & scalability benchmark results, and experimental CSV upload.
 
 ## Results (default factory, `test = simulate(T=6000, seed=2)`, last 1,000 rows)
 
@@ -67,7 +67,7 @@ CausalTwin baseline risk `52.8%` vs simulator truth baseline `53.6%`:
 
 ## Benchmark summary (20 jittered factories, `seeds 100-119`, `jitter=0.2`)
 
-Measured by `benchmark.py` using backward-elimination failure selection (`p < 0.01`) and saved in `benchmark.json` (verified on 10-factory safety pre-test `seeds 200-209`: `90%` pass rate, `9/10`; hold-out `seeds 300-319`: `17/20` exact failure causes, `20/20` decoys ignored):
+Measured by `benchmark.py` using backward-elimination failure selection (`p < 0.01`) and saved in `benchmark.json` (random factories pass all checks in `16` of `20` benchmark runs and `16` of `20` on the hold-out set `seeds 300-319`, where `17/20` recover exact failure causes, `20/20` ignore both decoys, and median worst error is `1.12 pp`; verified on 10-factory safety pre-test `seeds 200-209`: `90%` pass rate, `9/10`):
 
 - **Median true links found (data alone):** `10.0` of `10`
 - **Median true links found (final engine graph):** `14.0` of `14` (from data alone: `10`, failure-cause step: `2`, expert knowledge: `2`; worst total: `11`)
@@ -122,8 +122,9 @@ Citation: Saxena, Goebel, Simon, Eklund, *"Damage propagation modeling for aircr
 | 2. Regime-normalized (`KMeans k=6`, `17` active sensors + `3` settings) | Logistic risk (`15` kept) | `0.9843` | `0.7892` | `0.8825` | `0.35` | `1.66 s` | `0.148 us` |
 | 2. Regime-normalized (`KMeans k=6`, `17` active sensors + `3` settings) | Gradient-boosting baseline | `0.9859` | `0.8359` | `0.8573` | `0.49` | `19.59 s` | `1.763 us` |
 
-- **Failure-cause stability (`20` engine resamples, `p < 0.01`):** Core wear sensors (`s2, s3, s4, s7, s9, s11, s12, s15, s17, s20, s21`) were kept `20/20` times in both runs. Operating settings kept: none (`0`) on full train in raw mode (`setting_1: 5/20`, `setting_2: 5/20`, `setting_3: 6/20` in resamples), vs `setting_1` kept in regime-normalized full train (`setting_1: 20/20`, `setting_2: 7/20`, `setting_3: 9/20`), where `s1, s5, s18, s19` were constant within regimes and dropped.
-- **Discovery (`PCMCI+`, `tau_max=2`, `contemp_collider_rule='none'`, `max_conds_dim=1, max_conds_py=2, max_conds_px=2`, first `30` train engines / `5,716` rows, `60` boundary start rows masked):** Raw finished in `23.99 s` (`170` links: `34` directed, `136` undirected, `2` directed / `30` total involving settings); regime-normalized finished in `27.93 s` (`297` links: `237` directed, `60` undirected, `2` directed / `2` total involving settings).
+- **Held-out comparison:** Gradient-boosting AUC is slightly higher (`0.9819` raw, `0.9859` regime-normalized), while CausalTwin's logistic risk model is close (`0.9786` raw, `0.9843` regime-normalized) and interpretable (`16` sensors kept in raw mode, `14` sensors kept in regime-normalized mode).
+- **Failure-cause stability (`20` engine resamples, `p < 0.01`):** Core wear sensors (`s2, s3, s4, s7, s9, s11, s12, s15, s17, s20, s21`) were kept `20/20` times in both runs. Operating settings kept on the full train set: none in raw mode (`setting_1: 5/20`, `setting_2: 5/20`, `setting_3: 6/20` resamples), and `setting_1` in regime-normalized mode (`setting_1: 20/20`, `setting_2: 7/20`, `setting_3: 9/20` resamples, where `s1, s5, s18, s19` were constant within regimes and dropped).
+- **Cause discovery note:** Cause discovery on this data is dense (`170` links raw, `297` regime-normalized, read from `real_data.json`) because all sensors drift together with hidden wear, so we do not interpret this graph. To make it finish we limited the search (no collider rule, small conditioning sets; runtimes `23.99 s` raw and `27.93 s` regime-normalized on the first `30` train engines with boundary masks).
 - **What this does and does not show:** It checks that the pipeline runs on unseen engine trajectories, predicts warnings on held-out engines, and finds the wear-sensitive sensors; it does **not** verify repair recommendations, because no controllable knob affects wear in this dataset and there is no answer key for interventions; recommendations are validated on the simulated factory.
 
 ## Potential impact and practical value
@@ -149,6 +150,7 @@ python scalability.py
 python perf_report.py
 python real_data/download_cmapss.py
 python real_data/real_data_report.py
+python generate_submission_answers.py
 streamlit run app.py
 ```
 
@@ -162,20 +164,28 @@ bash run_all.sh
 
 ```text
 .
-├── .streamlit/config.toml  # Dark theme configuration
-├── simulator.py            # Factory-line simulator with known causal truth
-├── factory.py              # Jittered random factory generator + safety test
-├── discover.py             # Wave detrending and PCMCI+ causal discovery
-├── engine.py               # CausalTwin structural causal model
-├── confidence.py           # Window resampling stability & intervals
-├── confidence.json         # Precomputed default-factory confidence data
-├── benchmark.py            # 20-factory benchmark script -> benchmark.json
-├── scalability.py          # N=14/28/56 + modular scaling script -> scalability.json
-├── app.py                  # 8-tab Streamlit judge-ready dashboard
-├── requirements.txt        # Pinned Python dependencies
-├── run_all.sh              # Runs offline precomputations then starts Streamlit
-├── DEMO_SCRIPT.md          # 3-minute live demo script
-└── README.md               # Project documentation
+├── .streamlit/config.toml          # Light UI + dark navy sidebar theme
+├── simulator.py                    # Factory-line simulator with known causal truth
+├── factory.py                      # Jittered random factory generator + safety test
+├── discover.py                     # Wave detrending and PCMCI+ causal discovery
+├── engine.py                       # CausalTwin structural causal model
+├── confidence.py                   # Window resampling stability & intervals -> confidence.json
+├── benchmark.py                    # 20-factory + 20-holdout benchmark -> benchmark.json
+├── scalability.py                  # N=14/28/56 + modular scaling script -> scalability.json
+├── perf_report.py                  # Hardware, 10x stage latency & footprint -> perf.json
+├── real_data/
+│   ├── download_cmapss.py          # Downloads NASA C-MAPSS dataset into data/cmapss/
+│   └── real_data_report.py         # FD002 raw vs regime-normalized check -> real_data.json
+├── generate_submission_answers.py  # Generates docs/SUBMISSION_ANSWERS.md from JSON outputs
+├── ui/                             # Light design system, plain-word labels, CSS tooltips
+├── app.py                          # 8-page interactive Streamlit dashboard
+├── docs/PPT_AND_REFERENCE.md       # Model card, NASA C-MAPSS FD002, public-data & pitch notes for slides
+├── docs/SUBMISSION_ANSWERS.md      # Copy-ready model, timing, data & limit answers
+├── explore_real_data.py            # Read-only public dataset evaluation script
+├── explore_report.md               # Causal Chambers & RCAEval exploration report
+├── requirements.txt                # Pinned Python dependencies
+├── DEMO_SCRIPT.md                  # 3-minute live demo script
+└── README.md                       # Project documentation
 ```
 
 ## Screenshots

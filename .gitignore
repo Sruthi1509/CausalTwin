@@ -1,2 +1,11 @@
 data/
+backups/
+__pycache__/
+*.pyc
+!confidence.json
+!benchmark.json
+!perf.json
+!real_data.json
+!scalability.json
+
 
