@@ -842,7 +842,10 @@ def main():
     # ------------------------------------------------------------------
     if selected_page == "Landing":
         # Below the hero: Idea 3 "Fool the AI" gauges on left + 3 KPIs and "How it works" on right
-        noise_row = next((r for r in proof_eval["rows"] if r["key"] == "noise_db x0.9"), None)
+        # This is a fixed teaching example for the default factory view. It
+        # should not change when the user switches the sidebar situation.
+        landing_proof = default_proof_cache[default_key]
+        noise_row = next((r for r in landing_proof["rows"] if r["key"] == "noise_db x0.9"), None)
         ml_noise_pts = noise_row["Standard model"] if noise_row else 0.0
         twin_noise_pts = noise_row["CausalTwin"] if noise_row else 0.0
         ml_fooled = abs(ml_noise_pts) > 1.0
@@ -1255,12 +1258,22 @@ def main():
                     "</div>",
                     unsafe_allow_html=True,
                 )
+            with st.container(border=True, key="cause_map_edge_legend"):
+                st.markdown("**Map line legend**")
+                st.markdown(
+                    '<div style="font-size:13px;line-height:2;color:#344054;">'
+                    '<div><span style="display:inline-block;width:34px;border-top:3px solid #667085;vertical-align:middle;margin-right:8px;"></span>'
+                    "Solid: found in data</div>"
+                    '<div><span style="display:inline-block;width:34px;border-top:3px dashed #2474B8;vertical-align:middle;margin-right:8px;"></span>'
+                    "Dashed navy: expert rule</div>"
+                    '<div><span style="display:inline-block;width:34px;border-top:3px dotted #C47A16;vertical-align:middle;margin-right:8px;"></span>'
+                    "Dotted amber: direction uncertain</div>"
+                    '<div style="color:#667085;">Thicker lines mean stronger consistency across data samples.</div>'
+                    "</div>",
+                    unsafe_allow_html=True,
+                )
 
         if conf_data:
-            st.caption(
-                "Edge styles: solid = found in data, dashed navy = expert rule, "
-                "dotted amber = direction uncertain, thickness = consistency across data samples."
-            )
             fp = conf_data.get("failure_parents", {})
             if fp:
                 st.markdown(f"**Direct failure-cause consistency** {info_icon('consistency')}", unsafe_allow_html=True)
