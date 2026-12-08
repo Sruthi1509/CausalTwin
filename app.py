@@ -1280,14 +1280,6 @@ def main():
             st.session_state["sim_exhaust"] = 0
             st.session_state["sim_noise"] = 0
 
-        applied_recommendation = st.session_state.get("applied_recommendation")
-        if applied_recommendation:
-            render_callout(
-                f"Applied in the digital twin: {applied_recommendation}. "
-                "The historical dataset is unchanged; the chart below shows the simulated result.",
-                kind="good",
-            )
-
         def _apply_preset(pump=0, load=0, wear=None, exhaust=0, noise=0):
             st.session_state["sim_pump"] = pump
             st.session_state["sim_load"] = load
@@ -1332,6 +1324,16 @@ def main():
             do_sim["noise_db"] = ("scale", 1.0 + noise_pct / 100.0)
             moved_symptoms.append("noise_db")
 
+        change_key = (
+            factory["name"],
+            situation_label,
+            tuple(sorted((raw, mode, round(float(value), 6)) for raw, (mode, value) in do_sim.items())),
+        )
+        if st.session_state.get("applied_change_key") != change_key:
+            st.session_state.pop("applied_change_key", None)
+            st.session_state.pop("applied_change_summary", None)
+            st.session_state.pop("apply_confirmation_key", None)
+
         base_mean, base_series = twin.risk(scenario_df, do=None, return_series=True)
         after_mean, after_series = twin.risk(scenario_df, do=do_sim, return_series=True)
         delta_pts = (after_mean - base_mean) * 100.0
@@ -1360,6 +1362,42 @@ def main():
         st.plotly_chart(fig_line, width="stretch")
 
         render_callout("Takeaway: Only changes along a real cause-and-effect chain move failure risk.", kind="info")
+
+        st.markdown("**Apply this change**")
+        if not do_sim:
+            st.caption("Adjust a control or sensor above to create a change to apply.")
+        elif st.session_state.get("applied_change_key") == change_key:
+            render_callout(
+                f"Applied: {st.session_state.get('applied_change_summary', 'this change')}. "
+                "The historical dataset is unchanged; this is the active digital-twin scenario.",
+                kind="good",
+            )
+        elif after_mean >= 0.30:
+            render_callout(
+                f"Cannot apply this change: resulting failure risk would be {after_mean * 100:.1f}%, "
+                "which is above the 30% safety limit.",
+                kind="danger",
+            )
+        elif delta_pts > 0 and st.session_state.get("apply_confirmation_key") != change_key:
+            if st.button("Review higher-risk change", key="review_apply_change", width="stretch"):
+                st.session_state["apply_confirmation_key"] = change_key
+                st.rerun()
+        elif delta_pts > 0:
+            render_callout(
+                f"Warning: this change would raise risk by {delta_pts:.1f} points. "
+                "Apply it anyway?",
+                kind="warn",
+            )
+            if st.button("Confirm apply despite higher risk", key="confirm_apply_change", width="stretch"):
+                st.session_state["applied_change_key"] = change_key
+                st.session_state["applied_change_summary"] = "the selected higher-risk change"
+                st.session_state.pop("apply_confirmation_key", None)
+                st.rerun()
+        else:
+            if st.button("Apply this change", key="apply_change", type="primary", width="stretch"):
+                st.session_state["applied_change_key"] = change_key
+                st.session_state["applied_change_summary"] = "the selected change"
+                st.rerun()
 
     # ------------------------------------------------------------------
     # PAGE 5: BEST FIX
@@ -1483,6 +1521,12 @@ def main():
                             st.session_state["sim_scenario"] = situation_label
                             st.session_state["sim_factory"] = factory["name"]
                             st.session_state["applied_recommendation"] = friendly_desc
+                            st.session_state["applied_change_key"] = (
+                                factory["name"],
+                                situation_label,
+                                tuple(sorted((raw, mode, round(float(value), 6)) for raw, (mode, value) in action.items())),
+                            )
+                            st.session_state["applied_change_summary"] = friendly_desc
                             st.session_state["applied_rec_key"] = rec_key
                             st.rerun()
                     if not item.get("reached_target", True):
