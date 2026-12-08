@@ -987,7 +987,7 @@ def main():
                         )
 
                 b_run, _ = st.columns([1.35, 0.7])
-                if b_run.button("Run the 30-second test", type="primary", help=tip("factory_seed"), width="stretch"):
+                if b_run.button("Run the 30-second test", type="primary", width="stretch"):
                     if test_source == "Tested factories" and chosen_tested is not None:
                         new_seed = int(chosen_tested)
                     else:
