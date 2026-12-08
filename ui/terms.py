@@ -39,6 +39,10 @@ TOOLTIPS = {
     "p_value": "Statistical check measuring how unlikely a link is by pure chance; lower means stronger evidence.",
     "pcmci": "Time-series discovery algorithm that finds directed cause links while removing shared waves.",
     "logit": "Statistical regression model used to select which sensors directly drive binary failure.",
+    "auc": "Score from 0 to 1 showing how well warnings rank upcoming failures above healthy rows (1.0 is perfect).",
+    "precision_recall": "Precision is the share of flagged rows truly within 30 cycles of failure; recall is the share of all such rows caught.",
+    "regime_norm": "Compares each sensor against healthy values from the same flight altitude and speed condition.",
+    "latency_p95": "Median is the typical run time; 95th percentile is the slow-case ceiling (19 of 20 runs are faster).",
 }
 
 

@@ -39,6 +39,8 @@ PAGES = [
     "Best fix",
     "Live replay",
     "Under the hood",
+    "Model card",
+    "Real data check",
     "About",
 ]
 
@@ -1687,7 +1689,328 @@ def main():
                     render_callout(f"Could not analyze CSV: {exc}", kind="danger")
 
     # ------------------------------------------------------------------
-    # PAGE 8: ABOUT
+    # PAGE 8: MODEL CARD
+    # ------------------------------------------------------------------
+    elif selected_page == "Model card":
+        render_page_intro(
+            "Model card & measured performance",
+            "What CausalTwin learns, exact runtimes on CPU, memory footprint, and reproducibility.",
+            "All numbers are read from perf.json produced offline by perf_report.py (no GPU used).",
+        )
+
+        perf, perf_err = load_json_safe("perf.json")
+        if perf_err or not perf.get("stages"):
+            render_callout("Missing perf.json. Run `python perf_report.py` to generate it.", kind="warn")
+        else:
+            hw = perf["hardware"]
+            st_map = perf["stages"]
+            res = perf["resources"]
+            rep = perf["reproducibility"]
+
+            k1, k2, k3, k4 = st.columns(4)
+            with k1:
+                render_kpi_card(
+                    "Full twin refit",
+                    f"{st_map['full_twin_fit']['median_s']:.2f} s",
+                    subtitle=f"p95: {st_map['full_twin_fit']['p95_s']:.2f} s (10 runs)",
+                    tone="knob",
+                    term_key="latency_p95",
+                    chip_text="No GPU needed",
+                    chip_tone="knob",
+                )
+            with k2:
+                render_kpi_card(
+                    "End-to-end to first fix",
+                    f"{st_map['end_to_end']['median_s']:.2f} s",
+                    subtitle=f"p95: {st_map['end_to_end']['p95_s']:.2f} s",
+                    tone="good",
+                    term_key="latency_p95",
+                    chip_text="Data -> first fix",
+                    chip_tone="good",
+                )
+            with k3:
+                render_kpi_card(
+                    "One what-if / risk check",
+                    f"{st_map['one_whatif']['median_s'] * 1000:.1f} ms",
+                    subtitle=f"Risk update: {st_map['one_risk_update']['median_s'] * 1000:.1f} ms",
+                    tone="good",
+                    term_key="what_if",
+                    chip_text="Live UI speed",
+                    chip_tone="good",
+                )
+            with k4:
+                render_kpi_card(
+                    "Twin size & params",
+                    f"{res['twin_total_parameters']} params",
+                    subtitle=f"Saved twin: {res['saved_twin_bytes']:,} B vs ML {res['saved_standard_ml_bytes']:,} B",
+                    tone="knob",
+                    chip_text=f"Peak alloc {res['tracemalloc_peak_mb']:.1f} MB",
+                    chip_tone="knob",
+                )
+
+            st.subheader("System components")
+            comp_rows = [
+                {
+                    "Component": r["component"],
+                    "Method": r["method"],
+                    "Library": r["library"],
+                    "What it learns": r["what_it_learns"],
+                    "Training data size": r["training_data_size"],
+                    "Training time (s)": r["training_time_s"],
+                    "Inference time (s)": r["inference_time_s"],
+                }
+                for r in perf["components_table"]
+            ]
+            st.dataframe(pd.DataFrame(comp_rows), width="stretch", hide_index=True)
+
+            st.subheader("Measured latency breakdown (10 runs on default factory)")
+            stage_rows = [
+                ("1. Simulate data (6,000 rows)", "simulate_train"),
+                ("2. Discover cause map (PCMCI+)", "discovery_pcmci"),
+                ("3. Learn sensor equations", "equation_learner"),
+                ("4. Fit failure-risk model", "failure_risk_model"),
+                ("Total twin discovery + fit (2+3+4)", "full_twin_fit"),
+                ("5. Find best fix (recommender)", "recommend"),
+                ("End-to-end (raw data -> first fix)", "end_to_end"),
+                ("One what-if simulation (1,000 rows)", "one_whatif"),
+                ("One failure-risk update (1,000 rows)", "one_risk_update"),
+                ("Standard ML baseline fit", "standard_ml_fit"),
+                ("Standard ML what-if (1,000 rows)", "standard_ml_whatif"),
+                ("Confidence stability (20 windows, 1 run)", "confidence_20_windows"),
+            ]
+            lat_df = pd.DataFrame([
+                {
+                    "Stage": lbl,
+                    "Median (s)": st_map[k]["median_s"],
+                    "p95 (s)": st_map[k]["p95_s"],
+                }
+                for lbl, k in stage_rows if k in st_map
+            ])
+            st.dataframe(lat_df, width="stretch", hide_index=True)
+
+            c_left, c_right = st.columns(2)
+            with c_left:
+                with st.container(border=True, key="mc_gpu_card"):
+                    st.subheader("GPU and fine-tuning")
+                    st.markdown(
+                        f"""
+- **GPU:** `{hw['gpu']}` (no GPU used or needed)
+- **Pretrained weights / fine-tuning:** None. No pretrained neural weights and no fine-tuning loop.
+- **Adapting to a new machine:** Refit the entire twin from scratch in **{st_map['full_twin_fit']['median_s']:.2f} s** median (**{st_map['end_to_end']['median_s']:.2f} s** through first recommendation).
+- **Why classical statistical models fit:** Industrial plants often have only thousands of rows per machine, not millions, and operators need explicit cause-and-effect weights they can inspect rather than black-box neural weights.
+                        """.strip()
+                    )
+            with c_right:
+                with st.container(border=True, key="mc_mem_card"):
+                    st.subheader("Memory, storage, and hardware")
+                    st.markdown(
+                        f"""
+- **CPU:** {hw['cpu_model']} ({hw['cpu_cores']} cores)
+- **RAM:** {hw['ram_gb']} GB | **OS:** `{hw['os']}`
+- **Peak Python allocation (tracemalloc):** {res['tracemalloc_peak_mb']} MB | **Process max RSS:** {res['process_max_rss_mb']} MB
+- **Saved model size:** CausalTwin **{res['saved_twin_bytes']:,} bytes** ({res['twin_total_parameters']} parameters) vs standard gradient-boosting baseline **{res['saved_standard_ml_bytes']:,} bytes** ({res['standard_ml_trees']} trees, {res['standard_ml_total_nodes']:,} nodes)
+                        """.strip()
+                    )
+
+            if view_mode == "Detailed":
+                st.subheader("Software environment & reproducibility")
+                st.write(f"**Python:** `{hw['python']}`")
+                lib_df = pd.DataFrame([{"Library": k, "Version": v} for k, v in hw["libraries"].items()])
+                st.dataframe(lib_df, width="stretch", hide_index=True)
+                st.write(
+                    f"**Default seeds / window:** `train_seed={rep['train_seed']}`, "
+                    f"`test_seed={rep['test_seed']}`, `window={rep['window']}`"
+                )
+                st.code(chr(10).join(rep["commands"]), language="bash")
+
+    # ------------------------------------------------------------------
+    # PAGE 9: REAL DATA CHECK
+    # ------------------------------------------------------------------
+    elif selected_page == "Real data check":
+        render_page_intro(
+            "Real data check — NASA C-MAPSS turbofan benchmark",
+            "Checking warning prediction, failure-cause selection, and causal discovery on unseen multi-regime engine trajectories.",
+            "Public benchmark from NASA C-MAPSS turbofan benchmark (public dataset generated by NASA's engine simulator), subset FD002.",
+        )
+        st.caption(
+            'Dataset: NASA C-MAPSS turbofan benchmark (public dataset generated by NASA\'s engine simulator), subset FD002. '
+            'Citation: Saxena, Goebel, Simon, Eklund, "Damage propagation modeling for aircraft engine run-to-failure simulation", PHM08.'
+        )
+
+        rd, rd_err = load_json_safe("real_data.json")
+        if not os.path.exists(os.path.join("data", "cmapss", "train_FD002.txt")):
+            render_callout(
+                "Dataset file `data/cmapss/train_FD002.txt` is not downloaded yet. "
+                "Run `python real_data/download_cmapss.py` and then `python real_data/real_data_report.py`.",
+                kind="warn",
+            )
+        if rd_err or not rd.get("runs"):
+            render_callout(
+                "Missing `real_data.json`. Run `python real_data/download_cmapss.py` and `python real_data/real_data_report.py` to generate it.",
+                kind="warn",
+            )
+        else:
+            sp = rd["split"]
+            raw_run = rd["runs"]["raw"]
+            reg_run = rd["runs"]["regime_normalized"]
+
+            st.caption(
+                f"**Split:** {sp['total_engines']} engines ({sp['train_engines']} train / {sp['test_engines']} held-out test, "
+                f"70/30 by engine, never splitting inside an engine) | "
+                f"**Rows:** {sp['total_rows']:,} ({sp['train_rows']:,} train / {sp['test_rows']:,} test) | "
+                f"**Warning label:** {rd['warning_definition']} (overall rate {raw_run['warning_rate']['overall'] * 100:.1f}%)"
+            )
+
+            # Top result cards (Raw vs Regime-normalized)
+            r1, r2, r3, r4 = st.columns(4)
+            with r1:
+                render_kpi_card(
+                    "Raw logistic AUC",
+                    f"{raw_run['logistic_risk_model']['auc']:.3f}",
+                    subtitle=(
+                        f"P {raw_run['logistic_risk_model']['precision']:.2f} / "
+                        f"R {raw_run['logistic_risk_model']['recall']:.2f} "
+                        f"(thr {raw_run['logistic_risk_model']['train_threshold']:.2f})"
+                    ),
+                    tone="knob",
+                    term_key="auc",
+                    chip_text=f"Baseline ML {raw_run['gbdt_baseline']['auc']:.3f}",
+                    chip_tone="knob",
+                )
+            with r2:
+                render_kpi_card(
+                    "Regime-norm logistic AUC",
+                    f"{reg_run['logistic_risk_model']['auc']:.3f}",
+                    subtitle=(
+                        f"P {reg_run['logistic_risk_model']['precision']:.2f} / "
+                        f"R {reg_run['logistic_risk_model']['recall']:.2f} "
+                        f"(thr {reg_run['logistic_risk_model']['train_threshold']:.2f})"
+                    ),
+                    tone="good",
+                    term_key="regime_norm",
+                    chip_text=f"Baseline ML {reg_run['gbdt_baseline']['auc']:.3f}",
+                    chip_tone="good",
+                )
+            with r3:
+                raw_set_txt = "Yes" if raw_run["failure_cause_step"]["any_setting_kept_full_train"] else "No"
+                reg_set_txt = "Yes" if reg_run["failure_cause_step"]["any_setting_kept_full_train"] else "No"
+                render_kpi_card(
+                    "Wear sensors kept",
+                    f"{reg_run['failure_cause_step']['kept_count_full_train']} / {reg_run['num_features']}",
+                    subtitle=f"Regime-norm ({raw_run['failure_cause_step']['kept_count_full_train']} raw) | Setting kept: {reg_set_txt} (norm), {raw_set_txt} (raw)",
+                    tone="knob",
+                    chip_text="20 engine resamples",
+                    chip_tone="knob",
+                )
+            with r4:
+                render_kpi_card(
+                    "Discovery links (30 eng.)",
+                    f"{reg_run['discovery']['total_links']} norm / {raw_run['discovery']['total_links']} raw",
+                    subtitle=(
+                        f"Runtime: {reg_run['discovery']['runtime_s']:.1f} s (norm), "
+                        f"{raw_run['discovery']['runtime_s']:.1f} s (raw)"
+                    ),
+                    tone="good",
+                    chip_text=f"{reg_run['discovery']['links_from_settings']} from settings (norm)",
+                    chip_tone="good",
+                )
+
+            st.subheader("Held-out engine risk prediction: Raw vs Regime-normalized")
+            comp_rows = []
+            for label_run, r_obj in [("1. Raw features", raw_run), ("2. Regime-normalized (KMeans k=6 on 3 settings)", reg_run)]:
+                for model_label, m_obj in [
+                    ("CausalTwin logistic risk model", r_obj["logistic_risk_model"]),
+                    ("Standard gradient-boosting baseline", r_obj["gbdt_baseline"]),
+                ]:
+                    comp_rows.append({
+                        "Run": label_run,
+                        "Model": model_label,
+                        "Engines (train/test)": f"{r_obj['engines']['train']} / {r_obj['engines']['test']}",
+                        "Rows (test)": r_obj["rows"]["test"],
+                        "Sensors + settings": f"{r_obj['num_sensors']} + {r_obj['num_settings']}",
+                        "Held-out AUC": m_obj["auc"],
+                        "Precision": m_obj["precision"],
+                        "Recall": m_obj["recall"],
+                        "Train threshold": m_obj["train_threshold"],
+                        "Train time (s)": m_obj["training_time_s"],
+                        "Latency / row (us)": m_obj["per_row_latency_us"],
+                    })
+            st.dataframe(pd.DataFrame(comp_rows), width="stretch", hide_index=True)
+            if reg_run.get("dropped_constant_columns"):
+                st.caption(
+                    f"In regime-normalized mode, columns `{', '.join(reg_run['dropped_constant_columns'])}` had zero within-regime variance and were dropped before modeling."
+                )
+
+            run_choice = st.segmented_control(
+                "Inspect run details",
+                ["Regime-normalized (recommended)", "Raw (un-normalized)"],
+                default="Regime-normalized (recommended)",
+                key="rd_run_choice",
+            )
+            sel_run = reg_run if (run_choice is None or run_choice.startswith("Regime")) else raw_run
+            fstep = sel_run["failure_cause_step"]
+            disc = sel_run["discovery"]
+
+            c_cause, c_disc = st.columns(2)
+            with c_cause:
+                st.subheader("Failure-cause selection (20 engine resamples)")
+                st.markdown(
+                    f"- **Kept on full train set (`p < 0.01`):** `{', '.join(fstep['kept_full_train'])}` ({fstep['kept_count_full_train']} features)\n"
+                    f"- **Operating setting kept (full train):** `{'Yes: ' + ', '.join(fstep['settings_kept_full_train']) if fstep['any_setting_kept_full_train'] else 'None'}`\n"
+                    f"- **Operating setting kept (20 resamples):** `{fstep['settings_kept_resamples'] if fstep['any_setting_kept_resamples'] else 'None (0 of 20)'}`"
+                )
+                stab_df = pd.DataFrame([
+                    {
+                        "Feature": r["feature"],
+                        "Plain name": r["label"],
+                        "Type": "Operating setting" if r["is_setting"] else "Sensor",
+                        "Kept (full train)": "Yes" if r["kept_in_full_train"] else "No",
+                        "Resamples kept (of 20)": r["kept_count_of_20"],
+                    }
+                    for r in fstep["feature_stability"]
+                ])
+                if view_mode == "Simple":
+                    stab_df = stab_df[stab_df["Resamples kept (of 20)"] > 0].head(12)
+                st.dataframe(stab_df, width="stretch", hide_index=True)
+
+            with c_disc:
+                st.subheader("Cause discovery on first 30 train engines")
+                st.markdown(
+                    f"- **Data used:** `{disc['engines_used']}` engines (`{disc['rows_used']:,}` rows, `{disc['masked_boundary_rows']}` start rows masked so time lags never cross engines)\n"
+                    f"- **Runtime:** `{disc['runtime_s']:.2f} s`\n"
+                    f"- **Links found:** `{disc['total_links']}` (`{disc['oriented_links']}` directed, `{disc['undirected_links']}` same-cycle undirected)\n"
+                    f"- **Links from operating settings:** `{disc['links_from_settings']}` directed (`{disc['links_involving_settings']}` involving a setting)"
+                )
+                st.markdown("**10 strongest discovered links (plain words):**")
+                for idx_lk, lk in enumerate(disc["top_10_links"], start=1):
+                    st.write(f"{idx_lk}. {lk['plain_words']}")
+
+            # Generated interpretation strictly from numbers
+            st.subheader("Interpretation (from the numbers above)")
+            raw_lr_auc = raw_run["logistic_risk_model"]["auc"]
+            reg_lr_auc = reg_run["logistic_risk_model"]["auc"]
+            raw_gb_auc = raw_run["gbdt_baseline"]["auc"]
+            reg_gb_auc = reg_run["gbdt_baseline"]["auc"]
+            auc_delta = reg_lr_auc - raw_lr_auc
+            st.write(
+                f"Normalizing each sensor within its 6 operating regimes moved held-out logistic risk AUC from "
+                f"{raw_lr_auc:.4f} to {reg_lr_auc:.4f} ({auc_delta:+.4f}) and changed gradient-boosting AUC from "
+                f"{raw_gb_auc:.4f} to {reg_gb_auc:.4f}. In raw mode, {raw_run['discovery']['links_from_settings']} directed discovery links "
+                f"originated from operating settings versus {reg_run['discovery']['links_from_settings']} after regime normalization, "
+                f"and {len(reg_run.get('dropped_constant_columns', []))} sensors ({', '.join(reg_run.get('dropped_constant_columns', [])) or 'none'}) "
+                f"showed zero variation within regimes."
+            )
+
+            render_callout(
+                "What this does and does not show: it checks that the pipeline runs on unseen data, "
+                "predicts warnings on held-out engines and finds the wear-sensitive sensors; "
+                "it does NOT verify repair recommendations, because no controllable knob affects wear in this dataset "
+                "and there is no answer key for interventions; recommendations are validated on the simulated factory.",
+                kind="warn",
+            )
+
+    # ------------------------------------------------------------------
+    # PAGE 10: ABOUT
     # ------------------------------------------------------------------
     elif selected_page == "About":
         render_page_intro(
@@ -1755,8 +2078,22 @@ def main():
             "- Two expert links were supplied (Bearing wear -> Vibration level, Bearing wear -> Oil pressure).\n"
             "- Consistency means getting the same answer across data samples, not proof of truth.\n"
             "- Confidence ranges are slightly narrow because sampled windows overlap.\n"
-            "- Next steps: real-plant telemetry validation and per-knob cost weights."
+            "- Public dataset test (`NASA C-MAPSS turbofan benchmark (public dataset generated by NASA's engine simulator)`, "
+            "FD002; Saxena et al., PHM08): checks that the pipeline runs on unseen engine trajectories, predicts warnings "
+            "(remaining life <= 30 cycles) on held-out engines, and finds wear-sensitive sensors, but does NOT verify repair "
+            "recommendations because no controllable knob affects wear in this dataset and there is no answer key for interventions.\n"
+            "- Next steps: real-plant telemetry with known interventions and per-knob cost weights."
         )
+
+        if view_mode == "Detailed":
+            st.subheader("What we tried on public data")
+            st.markdown(
+                """
+- **Causal Chambers wind tunnel (`wt_changepoints_v1`, MIT License, [causalchamber.org](https://causalchamber.org), [github.com/juangamella/causal-chamber](https://github.com/juangamella/causal-chamber)):** Real hardware time series (`10` runs, `1,819-2,294` rows each, `0.1515 s` interval), but only one actuator (`load_in`) varied and there was no failure event (`flag = 0`); linear equations on `rpm_in` had large errors (`-89.6` to `+90.9 rpm`) and PCMCI+ (`4.59 s`) matched `2` of `7` active true links. (`lt_interventions_standard_v1` and `wt_validate_v1` were excluded as i.i.d. rather than time-series data.)
+- **RCAEval Online Boutique fault case (`re1ob_adservice_cpu_1` from `RE1-OB`; MIT License on [GitHub](https://github.com/phamquiluan/RCAEval) and [Hugging Face](https://huggingface.co/datasets/phamquiluan/RCAEval); raw Zenodo data under `CC-BY-4.0` at [zenodo.org/records/14590730](https://zenodo.org/records/14590730)):** Time series of `49` metrics (`4,201` rows); PCMCI+ found `0` paths from the faulty component (`adservice_cpu`) to latency or error rate. Faults of this kind change the whole system, which calls for change-point methods instead of our steady-state assumption; discovery took `37.95-75.61 s` (`38-76 s`) for `16-20` metrics (`12` directed links).
+- **Conclusion:** No public dataset we found has both time series and known intervention effects for this setup, so the recommendation engine is validated on the simulated factory where the truth is known (`20` benchmark factories plus a `20`-factory hold-out set); testing on real intervention data is future work.
+                """.strip()
+            )
 
 
 if __name__ == "__main__":

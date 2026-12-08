@@ -76,6 +76,23 @@ Measured by `benchmark.py` using backward-elimination failure selection (`p < 0.
 - **Both decoy sensors ignored:** `18` of `20` factories
 - **Normal ML wrong advice (median):** `6.0` of `6` actions
 
+## Models and performance (measured by `perf_report.py`, saved in `perf.json`)
+
+- **Hardware:** `Intel(R) Core(TM) i3-7020U CPU @ 2.30GHz` (`4` cores, `11.59` GB RAM), GPU: `none used`, OS: `Linux-7.2.8-1-cachyos-x86_64-with-glibc2.44`, Python `3.14.7`.
+- **No GPU and no fine-tuning:** All models are classical statistical models (`tigramite` PCMCI+, `statsmodels` backward-elimination Logit, `scikit-learn` linear regression and logistic regression). There are no pretrained weights and no fine-tuning; adapting to a new machine refits from scratch in `4.16 s` median (`6.05 s` end-to-end through first recommendation).
+- **Footprint:** CausalTwin uses `24` parameters (`1,457 bytes` saved) vs `100` trees / `1,424` nodes (`131,995 bytes` saved) for the gradient-boosting baseline; peak Python allocation is `4.8 MB` (process max RSS `331.0 MB`).
+
+| Component | Method | Library | Training data size | Training median | Inference median |
+| --- | --- | --- | --- | ---: | ---: |
+| Cause discovery | PCMCI+ with partial-correlation tests (wave detrending) | `tigramite 5.2.10.1` | `6,000 rows x 14 cols` | `3.8135 s` | `—` |
+| Equation learner | Cycle breaking + linear regression per non-exogenous sensor | `scikit-learn 1.9.1`, `networkx 3.7` | `6,000 rows x 13 sensors` | `0.0200 s` | `0.0464 s` |
+| Failure-risk model | Backward-elimination Logit (`p < 0.01`) + logistic regression | `statsmodels 0.15.0`, `scikit-learn 1.9.1` | `6,000 rows x 13 sensors` | `0.2678 s` | `0.0242 s` |
+| Standard ML baseline | Gradient boosted decision trees | `scikit-learn 1.9.1` | `6,000 rows x 13 sensors` | `3.2858 s` | `0.0090 s` |
+| Recommender | Grid search over knob changes on learned equations | `numpy 2.5.5` | `1,000`-row window | `0.0000 s` | `1.7772 s` |
+| Confidence | `20` resampled contiguous windows (`L=3,500`) | `confidence.py` | `20 x 3,500 rows` | `115.6300 s` | `—` |
+
+- **10-run latency summary (default factory):** Discovery `3.81 s` (`p95 3.89 s`), equation learner `0.02 s` (`p95 0.03 s`), failure-risk model `0.27 s` (`p95 0.36 s`), full twin fit `4.16 s` (`p95 4.22 s`), recommend `1.78 s` (`p95 1.89 s`), end-to-end (`simulate -> discovery -> fit -> recommend`) `6.05 s` (`p95 6.21 s`), one what-if `0.0464 s` (`p95 0.0497 s`), one risk update `0.0242 s` (`p95 0.0292 s`).
+
 ## Scalability (measured by `scalability.py`, 4 CPU cores, `T = 2,000` rows)
 
 | Sensors (`N`) | Discovery time | Fit time | One what-if time | Recommend search time |
@@ -87,6 +104,28 @@ Measured by `benchmark.py` using backward-elimination failure selection (`p < 0.
 Measured on 4 CPU cores (`T=2,000` rows): one what-if stays fast (`0.122 s` at `N=14` to `0.320 s` at `N=56`), while recommend grows with sensors (`3.71 s` at `N=14` → `7.56 s` at `N=28` → `13.96 s` at `N=56`) because it searches across levers, and discovery is the expensive step (`2.34 s` at `N=14` → `8.08 s` at `N=28` → `18.98 s` at `N=56`). Splitting 56 sensors into 4 independent groups of 14 cut discovery time from `17.555 s` to `8.427 s` (a measured `2.08x` speedup) while finding `64` of `64` true links in both cases.
 Not solved: very large single systems; we would use one twin per machine/line.
 
+## What we tried on public data (from `explore_report.md`)
+
+- **Causal Chambers wind tunnel (`wt_changepoints_v1`, MIT License, [causalchamber.org](https://causalchamber.org), [github.com/juangamella/causal-chamber](https://github.com/juangamella/causal-chamber)):** Real hardware time series (`10` runs, `1,819-2,294` rows each, `0.1515 s` interval), but only one actuator (`load_in`) varied and there was no failure event (`flag = 0`). Dynamic linear equations on `rpm_in` had large errors (`-89.6` to `+90.9 rpm`), and `PCMCI+` (`4.59 s`) matched `2` of `7` active true links. (`lt_interventions_standard_v1` and `wt_validate_v1` were excluded as i.i.d. datasets rather than time series.)
+- **RCAEval Online Boutique fault case (`re1ob_adservice_cpu_1` from `RE1-OB`; MIT License on [GitHub](https://github.com/phamquiluan/RCAEval) and [Hugging Face](https://huggingface.co/datasets/phamquiluan/RCAEval); raw Zenodo data under `CC-BY-4.0` at [zenodo.org/records/14590730](https://zenodo.org/records/14590730)):** Time series of `49` metrics (`4,201` rows). `PCMCI+` found `0` paths from the faulty component (`adservice_cpu`) to latency or error rate; faults of this kind change the whole system, which calls for change-point methods instead of our steady-state assumption. Discovery took `37.95-75.61 s` (`38-76 s`) for `16-20` metrics (`12` directed links).
+- **Conclusion:** No public dataset we found has both time series and known intervention effects for this setup, so the recommendation engine is validated on the simulated factory where the truth is known (`20` benchmark factories plus a `20`-factory hold-out set); testing on real intervention data is future work.
+
+## NASA C-MAPSS turbofan benchmark (from `real_data.json`)
+
+Evaluated on the **NASA C-MAPSS turbofan benchmark (public dataset generated by NASA's engine simulator)**, subset `FD002` (`260` engines, `53,759` rows, `6` operating regimes; split `70/30` by engine into `182` train engines / `37,523` rows and `78` held-out test engines / `16,236` rows; warning label: remaining useful life `<= 30` cycles, overall warning rate `14.99%`).
+Citation: Saxena, Goebel, Simon, Eklund, *"Damage propagation modeling for aircraft engine run-to-failure simulation"*, PHM08.
+
+| Run | Model | Held-out AUC | Precision | Recall | Train thr | Train time | Per-row latency |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1. Raw features (`21` sensors + `3` settings) | Logistic risk (`16` kept) | `0.9786` | `0.7947` | `0.8342` | `0.40` | `4.58 s` | `0.164 us` |
+| 1. Raw features (`21` sensors + `3` settings) | Gradient-boosting baseline | `0.9819` | `0.8211` | `0.8598` | `0.41` | `19.18 s` | `2.107 us` |
+| 2. Regime-normalized (`KMeans k=6`, `17` active sensors + `3` settings) | Logistic risk (`15` kept) | `0.9843` | `0.7892` | `0.8825` | `0.35` | `1.66 s` | `0.148 us` |
+| 2. Regime-normalized (`KMeans k=6`, `17` active sensors + `3` settings) | Gradient-boosting baseline | `0.9859` | `0.8359` | `0.8573` | `0.49` | `19.59 s` | `1.763 us` |
+
+- **Failure-cause stability (`20` engine resamples, `p < 0.01`):** Core wear sensors (`s2, s3, s4, s7, s9, s11, s12, s15, s17, s20, s21`) were kept `20/20` times in both runs. Operating settings kept: none (`0`) on full train in raw mode (`setting_1: 5/20`, `setting_2: 5/20`, `setting_3: 6/20` in resamples), vs `setting_1` kept in regime-normalized full train (`setting_1: 20/20`, `setting_2: 7/20`, `setting_3: 9/20`), where `s1, s5, s18, s19` were constant within regimes and dropped.
+- **Discovery (`PCMCI+`, `tau_max=2`, `contemp_collider_rule='none'`, `max_conds_dim=1, max_conds_py=2, max_conds_px=2`, first `30` train engines / `5,716` rows, `60` boundary start rows masked):** Raw finished in `23.99 s` (`170` links: `34` directed, `136` undirected, `2` directed / `30` total involving settings); regime-normalized finished in `27.93 s` (`297` links: `237` directed, `60` undirected, `2` directed / `2` total involving settings).
+- **What this does and does not show:** It checks that the pipeline runs on unseen engine trajectories, predicts warnings on held-out engines, and finds the wear-sensitive sensors; it does **not** verify repair recommendations, because no controllable knob affects wear in this dataset and there is no answer key for interventions; recommendations are validated on the simulated factory.
+
 ## Potential impact and practical value
 
 By separating real root causes from downstream symptom alerts, operations and reliability teams avoid wasted interventions, focus maintenance where it actually reduces failure risk, and quantify expected failures and cost avoided before acting.
@@ -97,7 +136,8 @@ By separating real root causes from downstream symptom alerts, operations and re
 - Two expert links were supplied (`wear -> vibration`, `wear -> oil_pressure`).
 - Stability means getting the same answer on different data samples, not a mathematical proof of truth.
 - Confidence ranges are slightly narrow because the sampled time windows overlap.
-- **Next steps:** validation on real industrial telemetry, handling very large tightly coupled joint sensor networks, and adding per-knob cost weights.
+- **NASA C-MAPSS turbofan benchmark (public dataset generated by NASA's engine simulator)** (`FD002`; Saxena et al., PHM08) checks warning prediction (`RUL <= 30` cycles), failure-cause stability, and discovery on unseen engine trajectories, but does **not** verify repair recommendations because no controllable knob affects wear and no intervention ground truth exists.
+- **Next steps:** validation on real industrial telemetry with known interventions, handling very large tightly coupled joint sensor networks, and adding per-knob cost weights.
 
 ## How to run
 
@@ -106,6 +146,9 @@ pip install -r requirements.txt
 python confidence.py
 python benchmark.py
 python scalability.py
+python perf_report.py
+python real_data/download_cmapss.py
+python real_data/real_data_report.py
 streamlit run app.py
 ```
 
