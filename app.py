@@ -772,13 +772,16 @@ def main():
             )
             scenario_len, sit_do = situations[situation_label]
             sit_cache = factory.setdefault("situation_df_cache", {})
-            if situation_label not in sit_cache:
+            if situation_label not in sit_cache or len(sit_cache[situation_label]) < 6000:
                 if sit_do is None:
-                    sit_cache[situation_label] = factory["test"].iloc[:scenario_len]
+                    sit_cache[situation_label] = factory["test"].iloc[:6000]
                 else:
-                    sit_cache[situation_label] = factory["sim_fn"](T=6000, seed=factory["test_seed"], do=sit_do).iloc[:scenario_len]
-            scenario_df = sit_cache[situation_label]
-            current_risk = twin.risk(scenario_df)
+                    sit_cache[situation_label] = factory["sim_fn"](T=6000, seed=factory["test_seed"], do=sit_do).iloc[:6000]
+            scenario_source_df = sit_cache[situation_label]
+            scenario_df = scenario_source_df.iloc[:scenario_len]
+            # The sidebar is the persistent full-scenario reference. Individual
+            # pages may use a shorter view for their local proof calculations.
+            current_risk = twin.risk(scenario_source_df)
 
             # The sidebar normally shows the situation baseline. Once an
             # intervention is explicitly applied, reflect that digital-twin
@@ -808,7 +811,8 @@ def main():
                     tuple(sorted((raw, mode, round(float(value), 6)) for raw, (mode, value) in applied_do.items())),
                 )
                 if state_key == applied_key:
-                    current_risk = twin.risk(scenario_df, do=applied_do)
+                    current_risk = twin.risk(scenario_source_df, do=applied_do)
+                    st.session_state["applied_do"] = dict(applied_do)
 
             # Overview already gives the risk a prominent primary card. Keep the
             # sidebar focused on factory and situation context there, while the
@@ -1363,6 +1367,7 @@ def main():
             st.session_state.pop("applied_change_key", None)
             st.session_state.pop("applied_change_summary", None)
             st.session_state.pop("apply_confirmation_key", None)
+            st.session_state.pop("applied_do", None)
 
         base_mean, base_series = twin.risk(scenario_df, do=None, return_series=True)
         after_mean, after_series = twin.risk(scenario_df, do=do_sim, return_series=True)
@@ -1421,12 +1426,14 @@ def main():
             if st.button("Confirm apply despite higher risk", key="confirm_apply_change", width="stretch"):
                 st.session_state["applied_change_key"] = change_key
                 st.session_state["applied_change_summary"] = "the selected higher-risk change"
+                st.session_state["applied_do"] = dict(do_sim)
                 st.session_state.pop("apply_confirmation_key", None)
                 st.rerun()
         else:
             if st.button("Apply this change", key="apply_change", type="primary", width="stretch"):
                 st.session_state["applied_change_key"] = change_key
                 st.session_state["applied_change_summary"] = "the selected change"
+                st.session_state["applied_do"] = dict(do_sim)
                 st.rerun()
 
     # ------------------------------------------------------------------
@@ -1557,6 +1564,7 @@ def main():
                                 tuple(sorted((raw, mode, round(float(value), 6)) for raw, (mode, value) in action.items())),
                             )
                             st.session_state["applied_change_summary"] = friendly_desc
+                            st.session_state["applied_do"] = dict(action)
                             st.session_state["applied_rec_key"] = rec_key
                             st.rerun()
                     if not item.get("reached_target", True):
@@ -1654,12 +1662,23 @@ def main():
             "Click Next or Auto-play to reveal more readings. Fast mode steps by 1,000 readings at a time.",
         )
 
+        applied_key = st.session_state.get("applied_change_key")
+        replay_do = {}
+        if applied_key and applied_key[:2] == (factory["name"], situation_label):
+            replay_do = dict(st.session_state.get("applied_do", {}))
+        replay_context = (factory["name"], situation_label, repr(replay_do))
+
+        st.caption(
+            f"Source: the active {situation_label.lower()} scenario, revealed in chunks. "
+            "The final 6,000-reading result uses the same full-data calculation as the sidebar."
+        )
+
         def _run_replay_step(n_rev):
             cache = st.session_state.setdefault("replay_cache", {})
-            ckey = (factory["name"], n_rev)
+            ckey = (factory["name"], situation_label, n_rev, repr(replay_do))
             if ckey in cache:
                 return cache[ckey]
-            sub_df = factory["test"].iloc[:n_rev].reset_index(drop=True)
+            sub_df = scenario_source_df.iloc[:n_rev].reset_index(drop=True)
             n_fails = int(sub_df["fail"].sum())
             truth_adj = {frozenset((a, b)) for a, b, _ in TRUE_EDGES if a != b}
             if n_fails < 10:
@@ -1675,7 +1694,14 @@ def main():
                 step_twin = CausalTwin().fit(sub_df)
                 if not step_twin.fail_parents:
                     raise ValueError("No failure causes")
-                r_val = float(step_twin.risk(sub_df))
+                if n_rev >= len(scenario_source_df):
+                    # At completion, use precisely the same model, data, and
+                    # applied intervention as the sidebar risk card.
+                    r_val = float(twin.risk(scenario_source_df, do=replay_do))
+                else:
+                    # Earlier points intentionally show what the twin knows
+                    # from the revealed prefix only.
+                    r_val = float(step_twin.risk(sub_df, do=replay_do))
                 e_adj = {frozenset((u, v)) for u, v in step_twin.full_graph.edges()}
                 hits = len(e_adj & truth_adj)
                 alert_recs = step_twin.recommend(sub_df, target_drop=0.30)[:2] if r_val > 0.30 else None
@@ -1698,8 +1724,8 @@ def main():
             cache[ckey] = res
             return res
 
-        if st.session_state.get("replay_factory") != factory["name"]:
-            st.session_state["replay_factory"] = factory["name"]
+        if st.session_state.get("replay_context") != replay_context:
+            st.session_state["replay_context"] = replay_context
             st.session_state["replay_rows"] = 1500
             st.session_state["replay_history"] = []
 
@@ -1763,6 +1789,11 @@ def main():
         with st.expander("Replay event log"):
             for h in hist_replay:
                 st.text(h["event"])
+        if latest["n_rows"] >= len(scenario_source_df):
+            render_callout(
+                f"Replay complete: {latest['risk'] * 100:.1f}% — this matches the sidebar's active scenario risk.",
+                kind="good",
+            )
         render_callout("Takeaway: As wear rises over time, CausalTwin catches trouble early and recommends the smallest fix.", kind="info")
 
     # ------------------------------------------------------------------
