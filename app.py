@@ -780,6 +780,36 @@ def main():
             scenario_df = sit_cache[situation_label]
             current_risk = twin.risk(scenario_df)
 
+            # The sidebar normally shows the situation baseline. Once an
+            # intervention is explicitly applied, reflect that digital-twin
+            # result here as well instead of leaving the old baseline visible.
+            applied_key = st.session_state.get("applied_change_key")
+            if applied_key and applied_key[:2] == (factory["name"], situation_label):
+                base_wear = float(scenario_df["wear"].iloc[-1000:].mean())
+                applied_do = {}
+                pump_value = int(st.session_state.get("sim_pump", 0))
+                load_value = int(st.session_state.get("sim_load", 0))
+                wear_value = float(st.session_state.get("sim_wear", base_wear))
+                exhaust_value = int(st.session_state.get("sim_exhaust", 0))
+                noise_value = int(st.session_state.get("sim_noise", 0))
+                if pump_value:
+                    applied_do["pump_speed"] = ("scale", 1.0 + pump_value / 100.0)
+                if load_value:
+                    applied_do["load"] = ("scale", 1.0 + load_value / 100.0)
+                if abs(wear_value - base_wear) > 1e-4:
+                    applied_do["wear"] = ("set", wear_value)
+                if exhaust_value:
+                    applied_do["exhaust_temp"] = ("scale", 1.0 + exhaust_value / 100.0)
+                if noise_value:
+                    applied_do["noise_db"] = ("scale", 1.0 + noise_value / 100.0)
+                state_key = (
+                    factory["name"],
+                    situation_label,
+                    tuple(sorted((raw, mode, round(float(value), 6)) for raw, (mode, value) in applied_do.items())),
+                )
+                if state_key == applied_key:
+                    current_risk = twin.risk(scenario_df, do=applied_do)
+
             # Overview already gives the risk a prominent primary card. Keep the
             # sidebar focused on factory and situation context there, while the
             # compact risk card remains useful on the other pages.
