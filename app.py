@@ -344,7 +344,10 @@ def render_self_check(factory, eval_res, retry_key):
             )
 
         if reasons:
-            render_callout(f"This is a hard factory: {'; '.join(reasons)}.", kind="warn")
+            render_callout(
+                f"Factory built successfully, but validation needs attention: {'; '.join(reasons)}.",
+                kind="warn",
+            )
             if st.button("Try another factory", key=retry_key):
                 new_seed = int(np.random.default_rng().integers(300, 999))
                 if new_seed == factory["seed"]:
@@ -1851,6 +1854,10 @@ def main():
 
         st.markdown("---")
         st.subheader("Technical inspection (computed live)")
+        st.caption(
+            f"Active factory: {factory['name']} · seed {factory['seed']} · "
+            "the inspection below is computed from this factory's newly generated training data."
+        )
         st.markdown(
             f"**Link breakdown:** from data alone (PCMCI+ {info_icon('pcmci')}): **{lb['data_alone']}** | "
             f"from failure-cause Logit ({info_icon('logit')}, {info_icon('p_value')} p < 0.01): **{lb['failure_step']}** | "
@@ -1859,8 +1866,12 @@ def main():
             unsafe_allow_html=True,
         )
 
-        st.markdown("**Data preview (first 20 rows of active training data)**")
-        st.dataframe(factory["train"].head(20), width="stretch")
+        st.markdown("**Active generated data preview**")
+        data_tab_train, data_tab_test = st.tabs(["Training data · first 20 rows", "Test data · first 20 rows"])
+        with data_tab_train:
+            st.dataframe(factory["train"].head(20), width="stretch")
+        with data_tab_test:
+            st.dataframe(factory["test"].head(20), width="stretch")
 
         st.markdown(f"**Learned structural equations (with lag {info_icon('lag')})**", unsafe_allow_html=True)
         for eq in twin.describe_equations():
