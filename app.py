@@ -1393,9 +1393,26 @@ def main():
                 st.session_state["rec_results"] = twin.recommend(scenario_df, target_drop=target_pct / 100.0)
                 st.session_state["rec_key"] = rec_key
 
+        # Applying a recommendation is scoped to the current suggestion set.
+        # A new target or situation starts a fresh set of visible suggestions.
+        if st.session_state.get("applied_rec_key") != rec_key:
+            st.session_state.pop("applied_rec_key", None)
+            st.session_state.pop("applied_recommendation", None)
+
         recs = st.session_state["rec_results"]
         real_recs = [r for r in recs if not r.get("negligible")]
         decoy_recs = [r for r in recs if r.get("negligible")]
+
+        applied_desc = st.session_state.get("applied_recommendation")
+        if applied_desc:
+            render_callout(
+                f"Applied to the digital twin: {applied_desc}. The applied suggestion is hidden below; "
+                "other available fixes remain visible.",
+                kind="good",
+            )
+            if st.button("View applied change in Try a change", key="view_applied_change"):
+                st.session_state["pending_page"] = "Try a change"
+                st.rerun()
 
         edge_stab_map = {}
         for e in conf_data.get("edges", []):
@@ -1439,6 +1456,9 @@ def main():
                 f"{idx}. {friendly_desc} | Risk: {b_pct:.1f}% -> {n_pct:.1f}% (-{drop_pct:.0f}%) | Chain: {chain_txt} | Confidence: {conf_word}"
             )
 
+            if applied_desc == friendly_desc:
+                continue
+
             with st.container(border=True):
                 cl, cr = st.columns([2.2, 1])
                 with cl:
@@ -1463,7 +1483,7 @@ def main():
                             st.session_state["sim_scenario"] = situation_label
                             st.session_state["sim_factory"] = factory["name"]
                             st.session_state["applied_recommendation"] = friendly_desc
-                            st.session_state["pending_page"] = "Try a change"
+                            st.session_state["applied_rec_key"] = rec_key
                             st.rerun()
                     if not item.get("reached_target", True):
                         st.caption(f"Target {target_pct}% was not reached within slider limits; showing strongest available fix.")
