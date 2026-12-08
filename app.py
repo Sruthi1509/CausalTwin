@@ -768,11 +768,20 @@ def main():
                 render_sidebar_risk_card(current_risk, situation_label)
 
     render_coach_bar()
-    proof_eval = evaluate_factory_proof(
-        factory, scenario_df, situation_label=situation_label, scenario_len=scenario_len, sit_do=sit_do
-    )
+    # Navigation reruns the Streamlit script. Reuse the expensive six-action
+    # proof for the same factory and situation so switching pages feels instant.
+    proof_cache = factory.setdefault("proof_eval_cache", {})
+    proof_key = (situation_label, scenario_len, repr(sit_do))
+    if proof_key not in proof_cache:
+        proof_cache[proof_key] = evaluate_factory_proof(
+            factory, scenario_df, situation_label=situation_label, scenario_len=scenario_len, sit_do=sit_do
+        )
+    proof_eval = proof_cache[proof_key]
     lb = proof_eval["link_breakdown"]
-    diag_ranked = diagnose(twin, factory["train"], scenario_df)
+    diag_cache = factory.setdefault("diagnose_cache", {})
+    if proof_key not in diag_cache:
+        diag_cache[proof_key] = diagnose(twin, factory["train"], scenario_df)
+    diag_ranked = diag_cache[proof_key]
     top_root_pts, top_root_knob, _ = diag_ranked[0]
 
     # ------------------------------------------------------------------
@@ -798,6 +807,8 @@ def main():
                         "</div>",
                         unsafe_allow_html=True,
                     )
+                    # Keep the explanatory sentence visually separate from the gauges.
+                    st.markdown('<div style="height:38px;"></div>', unsafe_allow_html=True)
                     g1, g2 = st.columns(2)
                     with g1:
                         st.plotly_chart(build_fool_ai_gauge("Standard prediction model", ml_noise_pts, is_fooled=ml_fooled), width="stretch")
@@ -839,7 +850,7 @@ def main():
                         term_key="symptom",
                     )
 
-                st.markdown('<div style="height:22px;"></div>', unsafe_allow_html=True)
+                st.markdown('<div style="height:60px;"></div>', unsafe_allow_html=True)
                 st.markdown('<div style="font-size:17px;font-weight:600;color:#101828;margin-bottom:10px;">How it works</div>', unsafe_allow_html=True)
                 hw_steps = [
                     ("01", "Learn cause and effect", "Separate dials from symptoms."),
@@ -977,7 +988,6 @@ def main():
                     st.session_state["pending_page"] = TOUR_STEPS[0][0]
                     st.rerun()
 
-                holdout_txt = f"{y_pass} of {n_hold} on a hold-out set" if y_pass is not None else "hold-out pending"
                 st.caption("Benchmark and hold-out results are available in Under the hood.")
 
         # Keep the evidence row focused: the full test table lives on Why trust it.

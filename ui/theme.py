@@ -284,7 +284,8 @@ def inject_css():
             width: 100% !important;
             box-sizing: border-box !important;
             margin: 0 !important;
-            padding: 18px 56px 42px 56px !important;
+            /* Give the landing controls and hero a calmer top offset. */
+            padding: 42px 56px 42px 56px !important;
             border-radius: 0 !important;
             border: none !important;
             border-bottom: 1px solid {PALETTE["navy_border"]} !important;
@@ -329,6 +330,18 @@ def inject_css():
             padding: 20px 22px !important;
             box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04) !important;
             height: 100% !important;
+        }}
+
+        /* KPI help text must be able to extend above the card without being clipped. */
+        .ct-kpi-card {{
+            overflow: visible !important;
+        }}
+        .ct-kpi-card .ct-kpi-top,
+        .ct-kpi-card .ct-tip-wrap {{
+            position: relative;
+        }}
+        .ct-kpi-card .ct-tip-wrap {{
+            z-index: 10001;
         }}
         [data-testid="stHorizontalBlock"]:has(.st-key-landing_gauge_card) {{
             align-items: stretch !important;
